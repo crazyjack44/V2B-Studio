@@ -81,7 +81,7 @@ Pre-built Windows x64 desktop packages are published directly in **[Releases (v2
 
 ## 📂 Source Structure (`src/`)
 
-This repository includes the core Python pipeline and local API service source code under `src/` (packaging/build scripts and private assets are excluded):
+This repository includes the core Python pipeline and local API service source code under `src/` 
 
 ```text
 src/v2b/
@@ -114,15 +114,8 @@ src/v2b/
 ## 💻 System Requirements
 
 - **OS**: Windows 10 / 11 (64-bit)
-- **GPU**: NVIDIA RTX GPU recommended (8GB+ VRAM with CUDA; verified locally on RTX 5060 8GB)
+- **GPU**: NVIDIA RTX GPU recommended (8GB+ VRAM with CUDA)
 - **Blender**: **Blender 4.5+** recommended (verified round-trip on Blender 5.3)
 - **First-Launch Setup**: The built-in setup wizard guides you through configuring local Blender and Python inference paths. External model weights (PromptHMR / SMPL-X / YOLO) must be obtained separately in accordance with their respective upstream licenses.
 
 ---
-
-## 🪪 Open-Source Mannequin Asset
-
-- The default character mannequin bundled in the desktop release (`human_model.blend`) has been replaced with a **fully open-source clay mannequin**:
-  - Armature generated from Blender's official built-in **Rigify** add-on (GPL-3.0);
-  - Articulated clay mannequin mesh procedurally generated for public domain use (CC0-1.0).
-- You can import any custom `.blend` or `.fbx` character inside **Retarget Studio** at any time.
