@@ -1,35 +1,128 @@
-# V2B Studio v2.2.0
+<div align="center">
 
-**V2B Studio** 是一款面向 Windows 的桌面端工具，可将单镜头或多镜头视频片段转换为可编辑的 Blender 角色白模动画、动作重定向工程与相机运镜资产。
+<a href="https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4">
+  <img src="assets/hero_banner.png" alt="V2B Studio Hero Banner" width="100%" />
+</a>
 
-> 本仓库仅发布**已打包好的桌面端可执行版本**，不包含项目源码与构建脚本。
+<br />
+<br />
 
-## 下载安装
+<img src="assets/v2b_icon.png" alt="V2B Studio Icon" width="76" />
 
-请前往本仓库的 **[Releases 页面 (v2.2.0)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.2.0)** 下载已构建好的 Windows x64 版本：
+# 🎬 V2B Studio — 单目视频直出 3D 白模动画与运镜
 
-| 安装包 | 说明 |
-| --- | --- |
-| **`V2B-Studio-Setup-2.2.0.exe`** | Windows x64 安装程序（推荐），支持自定义安装路径并自动创建桌面与开始菜单快捷方式 |
-| **`V2B-Studio-2.2.0-win-x64-portable.zip`** | Windows x64 免安装便携版，解压至**纯英文路径**后直接运行 `V2B Studio.exe` |
+**V2B-Studio**
 
-## 主要功能
+*将电影、电视剧与短视频片段一键转换为可编辑的 Blender 角色白模动画、动作重定向工程与相机运镜资产 —— 支持本地离线 GPU 推理、多镜头切分、多人追踪与 Retarget Studio 实时预览*
 
-- **多镜头视频切分与单镜头导入**：支持导入 MP4 视频，自动切分或手动框选镜头片段。
-- **人物动作与相机运镜重建**：基于人体姿态推理与背景稀疏特征恢复人物动作轨迹、估计参考地面与相机运镜。
-- **Retarget Studio 动作重定向**：支持内置开源白模及自定义 `.blend` / `.fbx` 角色骨架映射与预览。
-- **Blender 工程导出**：一键导出可编辑的角色动画、参考地面与整合相机工程（`.blend`）。
+<br />
 
-## 运行环境要求
+**简体中文** · [English](README_EN.md)
+
+<br />
+
+[![Release](https://img.shields.io/badge/Release-v2.2.0-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.2.0)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.2.0)
+[![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
+[![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
+[![Promo Video](https://img.shields.io/badge/%E5%AE%A3%E4%BC%A0%E7%89%87-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
+
+<br />
+
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [核心功能](#-核心功能) · [源码结构](#-源码结构-src) · [运行环境](#-运行环境要求) · [开源白模说明](#-开源白模资产说明)
+
+</div>
+
+---
+
+## 🎥 宣传视频
+
+<div align="center">
+
+<a href="https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4">
+  <img src="assets/promo_preview.gif" alt="V2B Studio Promo Preview" width="88%" />
+</a>
+
+<br />
+
+> **点击上方动图或下方按钮观看 / 下载完整 1080p 60fps 高清宣传片（56 秒 · 含原声配乐与音效）**
+
+[![Watch Full HD Promo](https://img.shields.io/badge/%E2%96%B6%20%E8%A7%82%E7%9C%8B%20%2F%20%E4%B8%8B%E8%BD%BD%E5%AE%8C%E6%95%B4%E9%AB%98%E6%B8%85%E5%AE%A3%E4%BC%A0%E7%89%87%20(V2B__Studio__Promo.mp4)-0052FF?style=for-the-badge)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
+
+</div>
+
+---
+
+## 📦 下载安装
+
+本仓库在 **[Releases (v2.2.0)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.2.0)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用：
+
+| 发布文件 | 类型 | 大小 | 说明 |
+| --- | --- | --- | --- |
+| [**`V2B-Studio-Setup-2.2.0.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-Setup-2.2.0.exe) | 安装程序（推荐） | 82.3 MB | 标准 Windows 安装向导，支持自定义安装目录并自动创建桌面与开始菜单快捷方式 |
+| [**`V2B-Studio-2.2.0-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-2.2.0-win-x64-portable.zip) | 免安装便携版 | 115.9 MB | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
+| [**`V2B_Studio_Promo.mp4`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4) | 高清宣传片 | 53.8 MB | 1920×1080 @ 60fps 完整演示宣传片（含音轨） |
+
+---
+
+## ✨ 核心功能
+
+- **🎞️ 多镜头视频智能切分**：支持长视频自动镜头检测与手动时间轴微调，按镜头独立重建相机坐标系与角色轨迹。
+- **🧍 多人追踪与 3D 人体动作恢复**：结合目标检测、ByteTrack 跨帧身份维持与 PromptHMR 姿态推理，支持可选人物体型文字提示词与遮挡轨迹拼接。
+- **🎥 背景稀疏特征运镜恢复**：自动排除前景人物掩码，基于 COLMAP 稀疏背景重建恢复真实相机位姿与焦距，与人物和参考地面处于同一世界坐标系。
+- **🦴 Retarget Studio 动作重定向**：内置开源 Rigify 粘土白模，并支持导入自定义 `.blend` / `.fbx` 角色模型，提供自动骨骼映射、FK/IK 切换、实时三视图预览与秒级重烘焙。
+- **🧩 一键输出三份可编辑 Blender 工程**：
+  - `character_pose.blend`：带独立角色 Action 的白模骨骼动画
+  - `scene_blockout.blend`：与角色尺度对齐的参考地面与场景占位
+  - `master_integrated.blend`：人物动画 + 恢复相机 + 参考地面 + 原片相机参考图整合工程
+
+---
+
+## 📂 源码结构 (`src/`)
+
+仓库中公开了核心 Python 管线与后端服务源码（不含 Electron 打包构建脚本与私有模型资产）：
+
+```text
+src/v2b/
+├── __init__.py                 # 包入口与版本元数据
+├── __main__.py                 # CLI 命令行入口
+├── api/
+│   └── server.py               # 本地 Web UI 与异步任务/重定向 API 服务
+├── core/
+│   ├── base_stage.py           # 管线阶段抽象基类与显存预算管理
+│   ├── contracts.py            # 相机、人体轨迹、场景与导出清单数据契约
+│   └── pipeline_orchestrator.py# 端到端多阶段编排与 Blender 导出验证调度
+└── modules/
+    ├── video_validator.py      # 输入视频格式、帧率与编码校验
+    ├── video_slicer.py         # 多镜头切分与片段裁剪
+    ├── prompthmr_cache.py      # 逐帧推理缓存加载与世界坐标对齐
+    ├── prompthmr_video.py      # PromptHMR 推理调用封装
+    ├── background_camera.py    # 前景掩码排除与 COLMAP 背景相机位姿求解
+    ├── track_stitcher.py       # 多人跨帧轨迹拼接与遮挡桥接
+    ├── retarget_profile.py     # Rigify / 自定义骨架重定向配置模型
+    ├── retarget_studio_service.py # Retarget Studio 骨骼检视与预览渲染服务
+    ├── camera_solver.py        # 相机轨迹求解模块
+    ├── pose_extractor.py       # 人体姿态提取适配门面
+    ├── scene_reconstructor.py  # 参考地面与场景白模重建
+    ├── human3r_adapter.py      # 多人 4D 轨迹适配器
+    └── gvhmr_adapter.py        # 历史 GVHMR 适配器
+```
+
+---
+
+## 💻 运行环境要求
 
 - **操作系统**：Windows 10 / 11 (64-bit)
-- **显卡**：推荐 NVIDIA RTX 显卡（8GB+ 显存，支持 CUDA）
-- **Blender**：建议安装 Blender 4.5 或更高版本
-- **首次启动配置**：应用内置环境引导向导，可协助配置本地 Blender 路径与推理 Python 环境；模型权重文件（如 PromptHMR / SMPL-X / YOLO）请根据各自开源或非商业许可协议自行获取并配置。
+- **GPU**：推荐 NVIDIA RTX 显卡（8GB+ 显存，支持 CUDA，已在 RTX 5060 8GB 本地验证）
+- **Blender**：建议安装 **Blender 4.5+**（已在 Blender 5.3 完整回读验证）
+- **首次启动配置**：打开桌面端应用后会自动进入环境配置向导，可一键检测或指定本地 Blender 路径与推理 Python 环境。外部深度学习模型权重（PromptHMR / SMPL-X / YOLO）需按照各自上游开源或非商业许可协议自行获取。
 
-## 开源白模资产说明
+---
 
-- 本发布版本内置的默认白模角色（`human_model.blend`）已替换为**开源白模资产**：
-  - 骨架绑定基于 Blender 官方内置开源组件 **Rigify**（GPL-3.0）生成；
-  - 几何网格为全新程序化生成的简洁粘土人偶白模（CC0-1.0 公共领域）。
-- 用户亦可在应用内的 Retarget Studio 中自行导入自定义角色模型。
+## 🪪 开源白模资产说明
+
+- 安装包内置的默认白模角色（`human_model.blend`）已替换为**完全开源的白模资产**：
+  - 骨架绑定基于 Blender 官方内置开源组件 **Rigify**（GPL-3.0）标准人形骨架生成；
+  - 角色网格为全新程序化生成的简洁粘土人偶白模（CC0-1.0 公共领域）。
+- 用户可随时在应用内的 **Retarget Studio** 中导入任意自定义 `.blend` / `.fbx` 角色模型进行动作重定向。
