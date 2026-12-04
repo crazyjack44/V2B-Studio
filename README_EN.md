@@ -73,8 +73,6 @@ Pre-built Windows x64 desktop packages are published directly in **[Releases (v2
 - **🎥 Background-Masked Camera Recovery**: Masks out moving foreground actors and recovers true camera motion and focal length via sparse COLMAP background reconstruction aligned with the actors and reference ground plane.
 - **🦴 Retarget Studio**: Ships with an open-source Rigify clay mannequin and supports importing custom `.blend` / `.fbx` characters with auto bone mapping, FK/IK switching, multi-view preview renders, and fast re-baking.
 - **🧩 Editable Blender Project Export**:
-  - `character_pose.blend` — Per-actor rig and independent baked Actions
-  - `scene_blockout.blend` — Scale-aligned reference ground plane & scene blockout
   - `master_integrated.blend` — Unified character animation, recovered camera, reference floor, and source video backdrop
 
 ---
