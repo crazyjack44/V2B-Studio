@@ -25,12 +25,13 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.2.0)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
+[![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
 [![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
 [![Promo Video](https://img.shields.io/badge/%E5%AE%A3%E4%BC%A0%E7%89%87-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
 
 <br />
 
-[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [核心功能](#-核心功能) · [源码结构](#-源码结构-src) · [运行环境](#-运行环境要求) · [开源白模说明](#-开源白模资产说明)
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求)
 
 </div>
 
@@ -60,9 +61,50 @@
 
 | 发布文件 | 类型 | 大小 | 说明 |
 | --- | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.2.0.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-Setup-2.2.0.exe) | 安装程序（推荐） | 82.3 MB | 标准 Windows 安装向导，支持自定义安装目录并自动创建桌面与开始菜单快捷方式 |
-| [**`V2B-Studio-2.2.0-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-2.2.0-win-x64-portable.zip) | 免安装便携版 | 115.9 MB | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
+| [**`V2B-Studio-Setup-2.2.0.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-Setup-2.2.0.exe) | 安装程序（推荐） | 82.0 MB | 标准 Windows 安装向导，支持自定义安装目录并自动创建桌面与开始菜单快捷方式 |
+| [**`V2B-Studio-2.2.0-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-2.2.0-win-x64-portable.zip) | 免安装便携版 | 115.6 MB | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
 | [**`V2B_Studio_Promo.mp4`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4) | 高清宣传片 | 53.8 MB | 1920×1080 @ 60fps 完整演示宣传片（含音轨） |
+
+---
+
+## 🤖 MCP Server 接入
+
+V2B Studio 内置标准 **Model Context Protocol (MCP)** 服务端（`src/v2b/mcp_server.py`），支持接入 **Antigravity / Claude Desktop / Cursor** 等 AI 客户端，通过自然语言完成视频预检、多镜头导出、动作重定向预览与秒级重烘焙。
+
+### 1. 安装依赖
+
+```powershell
+python -m pip install mcp
+```
+
+### 2. 客户端配置示例（`stdio` 模式）
+
+```json
+{
+  "mcpServers": {
+    "v2b-studio": {
+      "command": "python",
+      "args": ["-m", "v2b.mcp_server"],
+      "cwd": "path/to/V2B-Studio",
+      "env": {
+        "PYTHONPATH": "path/to/V2B-Studio/src"
+      }
+    }
+  }
+}
+```
+
+> 也支持 HTTP 模式启动：`python -m v2b.mcp_server --transport streamable-http --host 127.0.0.1 --port 8765`
+
+### 3. 核心 MCP 工具能力
+
+| 能力分组 | 代表工具 | 典型自然语言指令 |
+| --- | --- | --- |
+| 环境与预检 | `v2b_health`、`v2b_preflight_video` | “检查 Blender 与 GPU 环境，并检测这段 MP4 的切镜点” |
+| 异步导出任务 | `v2b_run_video_job`、`v2b_run_multi_shot_job`、`v2b_get_job_status` | “把这个视频导出为 Blender 白模与运镜工程，并跟踪进度” |
+| 重定向与重烘 | `v2b_inspect_character_model`、`v2b_preview_retarget`、`v2b_rebake_job` | “渲染这个角色的站姿三视图预览，确认无误后重烘焙刚才的任务” |
+
+完整参数与 16 个 Tools / 5 个 Resources 清单见 [MCP 接入指南](docs/MCP_SETUP_GUIDE.md)。
 
 ---
 
@@ -71,7 +113,7 @@
 - **🎞️ 多镜头视频智能切分**：支持长视频自动镜头检测与手动时间轴微调，按镜头独立重建相机坐标系与角色轨迹。
 - **🧍 多人追踪与 3D 人体动作恢复**：结合目标检测、ByteTrack 跨帧身份维持与 PromptHMR 姿态推理，支持可选人物体型文字提示词与遮挡轨迹拼接。
 - **🎥 背景稀疏特征运镜恢复**：自动排除前景人物掩码，基于 COLMAP 稀疏背景重建恢复真实相机位姿与焦距，与人物和参考地面处于同一世界坐标系。
-- **🦴 Retarget Studio 动作重定向**：内置开源 Rigify 粘土白模，并支持导入自定义 `.blend` / `.fbx` 角色模型，提供自动骨骼映射、FK/IK 切换、实时三视图预览与秒级重烘焙。
+- **🦴 Retarget Studio 动作重定向**：支持导入开源或自定义 `.blend` / `.fbx` 角色模型（如 `UE5-Blender-Rig`、`Quaternius` 或 Blender `Rigify` 角色），提供自动骨骼映射、FK/IK 切换、实时三视图预览与秒级重烘焙。
 - **🧩 输出可编辑 Blender 工程**：
   - `master_integrated.blend`：人物动画 + 恢复相机 + 参考地面 + 原片相机参考图整合工程
 ---
@@ -84,6 +126,7 @@
 src/v2b/
 ├── __init__.py                 # 包入口与版本元数据
 ├── __main__.py                 # CLI 命令行入口
+├── mcp_server.py               # Model Context Protocol (MCP) 服务端
 ├── api/
 │   └── server.py               # 本地 Web UI 与异步任务/重定向 API 服务
 ├── core/
@@ -114,4 +157,5 @@ src/v2b/
 - **GPU**：推荐 NVIDIA RTX 显卡（8GB+ 显存，支持 CUDA）
 - **Blender**：建议安装 **Blender 4.5+**
 - **首次启动配置**：打开桌面端应用后会自动进入环境配置向导，可一键检测或指定本地 Blender 路径与推理 Python 环境。外部深度学习模型权重（PromptHMR / SMPL-X / YOLO）需按照各自上游开源或非商业许可协议自行获取。
+- **角色模型说明**：本仓库与 Release 安装包不含预设角色 `.blend` 文件，启动后可在 **Retarget Studio** 中直接导入开源角色（如 [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0、[Quaternius](https://quaternius.com) CC0）或任意自定义 `.blend` / `.fbx` 绑定模型。
 

@@ -25,12 +25,13 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.2.0)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
+[![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
 [![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
 [![Promo Video](https://img.shields.io/badge/Promo%20Video-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [Open-Source Mannequin](#-open-source-mannequin-asset)
+[Promo Video](#-promo-video) · [Download](#-download) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements)
 
 </div>
 
@@ -60,9 +61,50 @@ Pre-built Windows x64 desktop packages are published directly in **[Releases (v2
 
 | Asset | Type | Size | Notes |
 | --- | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.2.0.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-Setup-2.2.0.exe) | Installer (Recommended) | 82.3 MB | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
-| [**`V2B-Studio-2.2.0-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-2.2.0-win-x64-portable.zip) | Portable Archive | 115.9 MB | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
+| [**`V2B-Studio-Setup-2.2.0.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-Setup-2.2.0.exe) | Installer (Recommended) | 82.0 MB | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
+| [**`V2B-Studio-2.2.0-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B-Studio-2.2.0-win-x64-portable.zip) | Portable Archive | 115.6 MB | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
 | [**`V2B_Studio_Promo.mp4`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4) | HD Promo Video | 53.8 MB | Full 1920×1080 @ 60fps showcase video with audio |
+
+---
+
+## 🤖 MCP Server Integration
+
+V2B Studio includes a built-in **Model Context Protocol (MCP)** server (`src/v2b/mcp_server.py`) so AI assistants such as **Antigravity / Claude Desktop / Cursor** can inspect videos, run multi-shot exports, preview retargeted poses, and fast-rebake Blender projects via natural language.
+
+### 1. Install Dependency
+
+```powershell
+python -m pip install mcp
+```
+
+### 2. Client Configuration (`stdio` transport)
+
+```json
+{
+  "mcpServers": {
+    "v2b-studio": {
+      "command": "python",
+      "args": ["-m", "v2b.mcp_server"],
+      "cwd": "path/to/V2B-Studio",
+      "env": {
+        "PYTHONPATH": "path/to/V2B-Studio/src"
+      }
+    }
+  }
+}
+```
+
+> Streamable HTTP transport is also supported: `python -m v2b.mcp_server --transport streamable-http --host 127.0.0.1 --port 8765`
+
+### 3. Core MCP Capabilities
+
+| Group | Representative Tools | Example Prompt |
+| --- | --- | --- |
+| Health & Preflight | `v2b_health`, `v2b_preflight_video` | "Check Blender/GPU readiness and detect shot cuts in this MP4" |
+| Async Export Jobs | `v2b_run_video_job`, `v2b_run_multi_shot_job`, `v2b_get_job_status` | "Export this video to a Blender character & camera project and track progress" |
+| Retarget & Rebake | `v2b_inspect_character_model`, `v2b_preview_retarget`, `v2b_rebake_job` | "Render 3-view calibration previews for this character, then rebake the job" |
+
+See [docs/MCP_SETUP_GUIDE.md](docs/MCP_SETUP_GUIDE.md) for the full reference of all 16 Tools and 5 Resources.
 
 ---
 
@@ -71,7 +113,7 @@ Pre-built Windows x64 desktop packages are published directly in **[Releases (v2
 - **🎞️ Multi-Shot Video Slicer**: Automatic shot-cut detection with interactive timeline trimming; each shot reconstructs its own coherent world coordinate system.
 - **🧍 Multi-Person Tracking & 3D Human Recovery**: Combines person detection, ByteTrack identity tracking, and PromptHMR pose estimation with optional per-person text prompts and occlusion stitching.
 - **🎥 Background-Masked Camera Recovery**: Masks out moving foreground actors and recovers true camera motion and focal length via sparse COLMAP background reconstruction aligned with the actors and reference ground plane.
-- **🦴 Retarget Studio**: Ships with an open-source Rigify clay mannequin and supports importing custom `.blend` / `.fbx` characters with auto bone mapping, FK/IK switching, multi-view preview renders, and fast re-baking.
+- **🦴 Retarget Studio**: Supports importing open-source or custom `.blend` / `.fbx` characters (such as `UE5-Blender-Rig`, `Quaternius`, or Blender `Rigify` rigs) with auto bone mapping, FK/IK switching, multi-view preview renders, and fast re-baking.
 - **🧩 Editable Blender Project Export**:
   - `master_integrated.blend` — Unified character animation, recovered camera, reference floor, and source video backdrop
 
@@ -85,6 +127,7 @@ This repository includes the core Python pipeline and local API service source c
 src/v2b/
 ├── __init__.py                 # Package entrypoint & version metadata
 ├── __main__.py                 # CLI entrypoint
+├── mcp_server.py               # Model Context Protocol (MCP) server
 ├── api/
 │   └── server.py               # Local Web UI, async job queue & Retarget Studio API
 ├── core/
@@ -115,5 +158,6 @@ src/v2b/
 - **GPU**: NVIDIA RTX GPU recommended (8GB+ VRAM with CUDA)
 - **Blender**: **Blender 4.5+** recommended (verified round-trip on Blender 5.3)
 - **First-Launch Setup**: The built-in setup wizard guides you through configuring local Blender and Python inference paths. External model weights (PromptHMR / SMPL-X / YOLO) must be obtained separately in accordance with their respective upstream licenses.
+- **Character Models**: Neither this repository nor the Release packages bundle any preset character `.blend` file. Import any open-source rig (e.g., [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0, [Quaternius](https://quaternius.com) CC0) or custom `.blend` / `.fbx` character inside **Retarget Studio**.
 
 ---
