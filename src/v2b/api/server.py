@@ -39,14 +39,14 @@ from ..modules.background_camera import normalize_camera_mode
 from ..modules.retarget_profile import default_rigify_profile
 from ..modules.retarget_studio_service import MAX_MODEL_UPLOAD_BYTES, RetargetStudioService
 from ..modules.video_slicer import build_default_shots_from_cuts, extract_filmstrip_thumbnails, parse_shot_plan
-from ..modules.video_validator import analyze_video_preflight
+from ..modules.video_validator import analyze_video_preflight, classify_pipeline_error
 from ..modules.weights_downloader import (
     DEFAULT_PIP_INDEX,
     WeightsDownloadCancelledError,
     download_public_weights,
     inspect_weights_status,
     resolve_weights_root,
-), classify_pipeline_error
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = Path(os.environ["V2B_DATA_DIR"]).resolve() if os.environ.get("V2B_DATA_DIR", "").strip() else REPO_ROOT
