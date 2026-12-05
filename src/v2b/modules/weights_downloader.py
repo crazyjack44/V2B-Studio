@@ -8,11 +8,11 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 from threading import Event
 from typing import Any, Callable
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -22,6 +22,9 @@ PROMPTHMR_REPO_URL = "https://github.com/yufu-wang/PromptHMR"
 PROMPTHMR_ARCHIVE_URL = "https://github.com/yufu-wang/PromptHMR/archive/refs/heads/main.zip"
 PROMPTHMR_CHECKPOINT_FOLDER_URL = (
     "https://drive.google.com/drive/folders/1EQ7arZz135T-WpxkS_K1R_hjZp3prh-y?usp=share_link"
+)
+PROMPTHMR_CHECKPOINT_FILE_URL = (
+    "https://drive.google.com/file/d/1uQwMCkkqtyQIwuBeWwE83XcOlISKbTHB/view"
 )
 PROMPTHMR_THIRDPARTY_FOLDER_URL = (
     "https://drive.google.com/drive/folders/1OKhTdL1QVFH3f4hbIEa7jLANx4azuPi1?usp=sharing"
@@ -35,10 +38,34 @@ YOLOV8X_URL = "https://github.com/ultralytics/assets/releases/download/v8.2.0/yo
 SMPLX_OFFICIAL_URL = "https://smpl-x.is.tue.mpg.de/"
 SMPL_OFFICIAL_URL = "https://smpl.is.tue.mpg.de/"
 
+PROMPTHMR_CHECKPOINT_MIRROR_URLS: tuple[str, ...] = (
+    "https://www.modelscope.cn/models/jijibaojiji/prompt_hmr/resolve/master/pretrain/checkpoint.ckpt",
+    "https://www.modelscope.cn/api/v1/models/jijibaojiji/prompt_hmr/repo?Revision=master&FilePath=pretrain%2Fcheckpoint.ckpt",
+)
+PROMPTHMR_CONFIG_MIRROR_URLS: tuple[str, ...] = (
+    "https://www.modelscope.cn/models/jijibaojiji/prompt_hmr/resolve/master/pretrain/config.yaml",
+    "https://www.modelscope.cn/api/v1/models/jijibaojiji/prompt_hmr/repo?Revision=master&FilePath=pretrain%2Fconfig.yaml",
+)
+YOLOV8X_MIRROR_URLS: tuple[str, ...] = (
+    "https://www.modelscope.cn/models/Ultralytics/YOLOv8/resolve/master/yolov8x.pt",
+    "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8x.pt",
+    "https://huggingface.co/Ultralytics/YOLOv8/resolve/main/yolov8x.pt",
+    YOLOV8X_URL,
+)
+SMPL_MEAN_PARAMS_MIRROR_URLS: tuple[str, ...] = (
+    "https://hf-mirror.com/qiushuocheng/PromptHMR/resolve/main/pipeline/gvhmr/hmr4d/network/hmr2/configs/smpl_mean_params.npz",
+    "https://huggingface.co/qiushuocheng/PromptHMR/resolve/main/pipeline/gvhmr/hmr4d/network/hmr2/configs/smpl_mean_params.npz",
+)
+SMPLX2SMPL_MIRROR_URLS: tuple[str, ...] = (
+    "https://hf-mirror.com/camenduru/WHAM/resolve/main/smplx2smpl.pkl",
+    "https://huggingface.co/camenduru/WHAM/resolve/main/smplx2smpl.pkl",
+)
+
 OFFICIAL_LINKS: dict[str, str] = {
     "prompthmr_repo": PROMPTHMR_REPO_URL,
     "prompthmr_archive": PROMPTHMR_ARCHIVE_URL,
     "phmr_checkpoint_folder": PROMPTHMR_CHECKPOINT_FOLDER_URL,
+    "phmr_checkpoint_file": PROMPTHMR_CHECKPOINT_FILE_URL,
     "thirdparty_folder": PROMPTHMR_THIRDPARTY_FOLDER_URL,
     "supplementary_folder": PROMPTHMR_SUPPLEMENTARY_FOLDER_URL,
     "smplx_supplementary_file": SMPLX_SUPPLEMENTARY_FILE_URL,
@@ -72,7 +99,7 @@ WEIGHT_SPECS: tuple[WeightSpec, ...] = (
         item_id="phmr_checkpoint",
         label="PromptHMR 主模型权重 (checkpoint.ckpt)",
         rel_path="data/pretrain/phmr/checkpoint.ckpt",
-        description="单帧人体 SMPL-X 主推理权重（Google Drive）",
+        description="单帧人体 SMPL-X 主推理权重（优先 ModelScope 镜像；失败请前往 Google Drive 手动下载）",
         approx_size_mb=2192.0,
         url=PROMPTHMR_CHECKPOINT_FOLDER_URL,
     ),
@@ -80,7 +107,7 @@ WEIGHT_SPECS: tuple[WeightSpec, ...] = (
         item_id="yolov8x",
         label="YOLOv8x 人体检测权重 (yolov8x.pt)",
         rel_path="data/pretrain/yolov8x.pt",
-        description="ByteTrack 多人检测与跟踪骨干权重（GitHub Releases）",
+        description="ByteTrack 多人检测与跟踪骨干权重（优先 ModelScope / Hugging Face 镜像）",
         approx_size_mb=130.5,
         url=YOLOV8X_URL,
     ),
@@ -88,7 +115,7 @@ WEIGHT_SPECS: tuple[WeightSpec, ...] = (
         item_id="smpl_supplementary",
         label="SMPL/SMPL-X 映射补充文件 (smpl_mean_params / smplx2smpl)",
         rel_path="data/body_models/smplx2smpl.pkl",
-        description="PromptHMR 所需的骨架转换与均值参数文件（Google Drive）",
+        description="PromptHMR 所需的骨架转换与均值参数文件（优先 Hugging Face 镜像；失败请前往 Google Drive 手动下载）",
         approx_size_mb=552.5,
         url=PROMPTHMR_SUPPLEMENTARY_FOLDER_URL,
     ),
@@ -221,50 +248,28 @@ def _emit(
         progress_callback(message, max(0, min(100, int(percent))))
 
 
-def _run_subprocess_streamed(
-    cmd: list[str],
-    *,
-    cwd: Path | None = None,
-    cancel_event: Event | None = None,
-    on_line: Callable[[str], None] | None = None,
-) -> None:
-    _check_cancelled(cancel_event)
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-    proc = subprocess.Popen(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        creationflags=creationflags,
-    )
-    output_lines: list[str] = []
-    try:
-        assert proc.stdout is not None
-        for raw in proc.stdout:
-            if cancel_event is not None and cancel_event.is_set():
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                raise WeightsDownloadCancelledError("权重下载已取消")
-            line = raw.rstrip()
-            if line:
-                output_lines.append(line)
-                if len(output_lines) > 40:
-                    output_lines.pop(0)
-                if on_line is not None:
-                    on_line(line)
-        rc = proc.wait()
-        if rc != 0:
-            tail = "\n".join(output_lines[-10:])
-            raise RuntimeError(f"命令执行失败 (exit={rc}): {' '.join(cmd)}\n{tail}")
-    finally:
-        if proc.stdout is not None:
-            proc.stdout.close()
+def _describe_mirror(url: str) -> str:
+    host = (urllib.parse.urlsplit(url).netloc or "").lower()
+    if "modelscope.cn" in host:
+        return "ModelScope 镜像"
+    if "hf-mirror.com" in host:
+        return "HF-Mirror 镜像"
+    if "huggingface.co" in host:
+        return "Hugging Face"
+    if "github.com" in host or "githubusercontent.com" in host:
+        return "GitHub"
+    return host or "镜像源"
+
+
+def _parse_total_bytes(headers: Any, content_length: int, resumed_offset: int, status: int) -> int:
+    if status == 206:
+        cr = str(headers.get("Content-Range") or "")
+        if "/" in cr:
+            tail = cr.rsplit("/", 1)[-1].strip()
+            if tail.isdigit():
+                return int(tail)
+        return resumed_offset + content_length if content_length > 0 else 0
+    return content_length
 
 
 def _download_http_file(
@@ -274,17 +279,34 @@ def _download_http_file(
     label: str,
     cancel_event: Event | None = None,
     on_progress: Callable[[int, int, int], None] | None = None,
+    _allow_range_reset: bool = True,
 ) -> Path:
     _check_cancelled(cancel_event)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     part_path = dest_path.with_name(dest_path.name + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "V2B-Studio-Weights-Downloader/1.0"})
+    existing_size = part_path.stat().st_size if part_path.is_file() else 0
+    headers = {"User-Agent": "V2B-Studio-Weights-Downloader/1.0"}
+    if existing_size > 0:
+        headers["Range"] = f"bytes={existing_size}-"
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=45) as resp:
-            total = int(resp.headers.get("Content-Length") or "0")
-            received = 0
-            last_pct = -5
-            with part_path.open("wb") as out:
+            status = getattr(resp, "status", 200)
+            ct = str(resp.headers.get("Content-Type") or "").lower()
+            if (
+                dest_path.suffix.lower() in {".ckpt", ".pt", ".pkl", ".npz", ".zip"}
+                and ct.startswith("text/html")
+            ):
+                part_path.unlink(missing_ok=True)
+                raise RuntimeError(f"镜像返回 HTML 页面而非模型文件 ({url})")
+
+            cl = int(resp.headers.get("Content-Length") or "0")
+            resumed = existing_size > 0 and status == 206
+            total = _parse_total_bytes(resp.headers, cl, existing_size if resumed else 0, status)
+            received = existing_size if resumed else 0
+            last_pct = int(received * 100 / total) if total > 0 else -5
+            mode = "ab" if resumed else "wb"
+            with part_path.open(mode) as out:
                 while True:
                     _check_cancelled(cancel_event)
                     chunk = resp.read(256 * 1024)
@@ -299,34 +321,76 @@ def _download_http_file(
                             on_progress(pct, received, total)
         part_path.replace(dest_path)
         return dest_path
-    except Exception:
+    except WeightsDownloadCancelledError:
         part_path.unlink(missing_ok=True)
+        raise
+    except urllib.error.HTTPError as err:
+        if err.code == 416 and existing_size > 0 and _allow_range_reset:
+            part_path.unlink(missing_ok=True)
+            return _download_http_file(
+                url,
+                dest_path,
+                label=label,
+                cancel_event=cancel_event,
+                on_progress=on_progress,
+                _allow_range_reset=False,
+            )
         raise
 
 
-def _ensure_gdown(
-    python_exe: str,
-    pip_index_url: str,
+def _download_from_mirrors(
+    urls: tuple[str, ...],
+    dest_path: Path,
     *,
+    label: str,
+    manual_url: str,
     cancel_event: Event | None = None,
     progress_callback: Callable[[str, int], None] | None = None,
-    base_pct: int = 15,
-) -> None:
-    _check_cancelled(cancel_event)
-    probe = subprocess.run(
-        [python_exe, "-c", "import gdown"],
-        capture_output=True,
-        text=True,
-        check=False,
+    base_pct: int = 0,
+    span_pct: int = 10,
+) -> Path:
+    last_err: Exception | None = None
+    part_path = dest_path.with_name(dest_path.name + ".part")
+    for idx, url in enumerate(urls):
+        _check_cancelled(cancel_event)
+        mirror_name = _describe_mirror(url)
+        _emit(progress_callback, f"尝试从 {mirror_name} 下载 {label}…", base_pct)
+        if idx > 0:
+            part_path.unlink(missing_ok=True)
+        for attempt in range(2):
+            _check_cancelled(cancel_event)
+            try:
+                return _download_http_file(
+                    url,
+                    dest_path,
+                    label=label,
+                    cancel_event=cancel_event,
+                    on_progress=lambda pct, rec, tot: _emit(
+                        progress_callback,
+                        f"[{mirror_name}] 下载 {label}: {pct}% ({rec / 1048576:.1f}/{tot / 1048576:.1f} MB)",
+                        base_pct + int(pct * span_pct / 100),
+                    ),
+                )
+            except WeightsDownloadCancelledError:
+                raise
+            except urllib.error.HTTPError as err:
+                last_err = err
+                if err.code in (403, 404, 410) or attempt == 1:
+                    _emit(progress_callback, f"[{mirror_name}] HTTP {err.code}，切换下一个镜像…", base_pct)
+                    break
+            except Exception as err:
+                last_err = err
+                if attempt == 1:
+                    _emit(progress_callback, f"[{mirror_name}] 下载失败 ({err})，尝试下一镜像…", base_pct)
+
+    fallback_target = "Google Drive" if "drive.google.com" in manual_url else "官方链接"
+    msg = (
+        f"{label} 从 ModelScope / Hugging Face 镜像拉取失败，"
+        f"请前往 {fallback_target} 手动下载并放到 {dest_path}：{manual_url}"
+        f"（最后错误：{last_err}）"
     )
-    if probe.returncode == 0:
-        return
-    _emit(progress_callback, "正在安装 Google Drive 下载工具 gdown…", base_pct)
-    _run_subprocess_streamed(
-        [python_exe, "-m", "pip", "install", "-i", pip_index_url, "gdown"],
-        cancel_event=cancel_event,
-        on_line=lambda line: _emit(progress_callback, line, base_pct),
-    )
+    _emit(progress_callback, msg, base_pct)
+    raise RuntimeError(msg)
 
 
 def _install_prompthmr_source(
@@ -376,52 +440,43 @@ def _install_prompthmr_source(
 
 def _download_phmr_checkpoint(
     dest_dir: Path,
-    python_exe: str,
-    pip_index_url: str,
     *,
     cancel_event: Event | None = None,
     progress_callback: Callable[[str, int], None] | None = None,
-    base_pct: int = 30,
+    base_pct: int = 25,
 ) -> None:
-    target = dest_dir / "data" / "pretrain" / "phmr" / "checkpoint.ckpt"
+    phmr_dir = dest_dir / "data" / "pretrain" / "phmr"
+    cfg_target = phmr_dir / "config.yaml"
+    target = phmr_dir / "checkpoint.ckpt"
+    if not _is_non_empty_file(cfg_target):
+        try:
+            _download_from_mirrors(
+                PROMPTHMR_CONFIG_MIRROR_URLS,
+                cfg_target,
+                label="config.yaml",
+                manual_url=PROMPTHMR_CHECKPOINT_FOLDER_URL,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+                base_pct=base_pct,
+                span_pct=2,
+            )
+        except WeightsDownloadCancelledError:
+            raise
+        except Exception:
+            pass
     if _is_non_empty_file(target):
         return
-    _ensure_gdown(
-        python_exe,
-        pip_index_url,
+    _emit(progress_callback, "正在从 ModelScope 镜像下载 PromptHMR 主模型权重 (约 2.14 GB)…", base_pct + 2)
+    _download_from_mirrors(
+        PROMPTHMR_CHECKPOINT_MIRROR_URLS,
+        target,
+        label="checkpoint.ckpt",
+        manual_url=PROMPTHMR_CHECKPOINT_FOLDER_URL,
         cancel_event=cancel_event,
         progress_callback=progress_callback,
-        base_pct=base_pct,
+        base_pct=base_pct + 2,
+        span_pct=36,
     )
-    pretrain_dir = dest_dir / "data" / "pretrain"
-    pretrain_dir.mkdir(parents=True, exist_ok=True)
-    _emit(progress_callback, "正在从 Google Drive 下载 PromptHMR 主模型权重 (约 2.19 GB)…", base_pct + 5)
-    _run_subprocess_streamed(
-        [
-            python_exe,
-            "-m",
-            "gdown",
-            "--folder",
-            "--remaining-ok",
-            "-O",
-            str(pretrain_dir),
-            PROMPTHMR_CHECKPOINT_FOLDER_URL,
-        ],
-        cancel_event=cancel_event,
-        on_line=lambda line: _emit(progress_callback, line, base_pct + 10),
-    )
-    # Normalize nested folder layout if gdown saved directly into pretrain/phmr or pretrain/<folder>/phmr
-    if not _is_non_empty_file(target):
-        for candidate in pretrain_dir.rglob("checkpoint.ckpt"):
-            if candidate.is_file() and candidate.stat().st_size > 0:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(candidate), str(target))
-                break
-    if not _is_non_empty_file(target):
-        raise RuntimeError(
-            "Google Drive 下载后未找到 data/pretrain/phmr/checkpoint.ckpt；"
-            "若遇到 Google Drive 限流，请手动打开官网链接下载后导入。"
-        )
 
 
 def _download_yolov8x(
@@ -434,24 +489,21 @@ def _download_yolov8x(
     target = dest_dir / "data" / "pretrain" / "yolov8x.pt"
     if _is_non_empty_file(target):
         return
-    _emit(progress_callback, "正在下载 YOLOv8x 检测权重 (约 130 MB)…", base_pct)
-    _download_http_file(
-        YOLOV8X_URL,
+    _emit(progress_callback, "正在从 ModelScope / Hugging Face 镜像下载 YOLOv8x 检测权重 (约 130 MB)…", base_pct)
+    _download_from_mirrors(
+        YOLOV8X_MIRROR_URLS,
         target,
         label="yolov8x.pt",
+        manual_url=YOLOV8X_URL,
         cancel_event=cancel_event,
-        on_progress=lambda pct, rec, tot: _emit(
-            progress_callback,
-            f"下载 yolov8x.pt: {pct}% ({rec / 1048576:.1f}/{tot / 1048576:.1f} MB)",
-            base_pct + int(pct * 0.15),
-        ),
+        progress_callback=progress_callback,
+        base_pct=base_pct,
+        span_pct=15,
     )
 
 
 def _download_smpl_supplementary(
     dest_dir: Path,
-    python_exe: str,
-    pip_index_url: str,
     *,
     cancel_event: Event | None = None,
     progress_callback: Callable[[str, int], None] | None = None,
@@ -461,56 +513,29 @@ def _download_smpl_supplementary(
     map_file = dest_dir / "data" / "body_models" / "smplx2smpl.pkl"
     if _is_non_empty_file(mean_file) and _is_non_empty_file(map_file):
         return
-    _ensure_gdown(
-        python_exe,
-        pip_index_url,
-        cancel_event=cancel_event,
-        progress_callback=progress_callback,
-        base_pct=base_pct,
-    )
-    data_dir = dest_dir / "data"
-    smplx_dir = data_dir / "body_models" / "smplx"
-    smplx_dir.mkdir(parents=True, exist_ok=True)
-    _emit(progress_callback, "正在从 Google Drive 下载 SMPL 补充映射参数 (约 552 MB)…", base_pct + 3)
-    _run_subprocess_streamed(
-        [
-            python_exe,
-            "-m",
-            "gdown",
-            "--folder",
-            "--remaining-ok",
-            "-O",
-            str(data_dir),
-            PROMPTHMR_SUPPLEMENTARY_FOLDER_URL,
-        ],
-        cancel_event=cancel_event,
-        on_line=lambda line: _emit(progress_callback, line, base_pct + 6),
-    )
-    _run_subprocess_streamed(
-        [
-            python_exe,
-            "-m",
-            "gdown",
-            "--fuzzy",
-            "-O",
-            str(smplx_dir) + os.sep,
-            SMPLX_SUPPLEMENTARY_FILE_URL,
-        ],
-        cancel_event=cancel_event,
-        on_line=lambda line: _emit(progress_callback, line, base_pct + 10),
-    )
-    if not _is_non_empty_file(map_file):
-        for candidate in data_dir.rglob("smplx2smpl.pkl"):
-            if candidate.is_file() and candidate.stat().st_size > 0:
-                map_file.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(candidate), str(map_file))
-                break
     if not _is_non_empty_file(mean_file):
-        for candidate in data_dir.rglob("smpl_mean_params.npz"):
-            if candidate.is_file() and candidate.stat().st_size > 0:
-                mean_file.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(candidate), str(mean_file))
-                break
+        _download_from_mirrors(
+            SMPL_MEAN_PARAMS_MIRROR_URLS,
+            mean_file,
+            label="smpl_mean_params.npz",
+            manual_url=PROMPTHMR_SUPPLEMENTARY_FOLDER_URL,
+            cancel_event=cancel_event,
+            progress_callback=progress_callback,
+            base_pct=base_pct,
+            span_pct=4,
+        )
+    if not _is_non_empty_file(map_file):
+        _emit(progress_callback, "正在从 Hugging Face 镜像下载 SMPL-X 映射文件 smplx2smpl.pkl (约 551 MB)…", base_pct + 4)
+        _download_from_mirrors(
+            SMPLX2SMPL_MIRROR_URLS,
+            map_file,
+            label="smplx2smpl.pkl",
+            manual_url=PROMPTHMR_SUPPLEMENTARY_FOLDER_URL,
+            cancel_event=cancel_event,
+            progress_callback=progress_callback,
+            base_pct=base_pct + 4,
+            span_pct=12,
+        )
 
 
 def download_public_weights(
@@ -523,10 +548,9 @@ def download_public_weights(
     cancel_event: Event | None = None,
 ) -> dict[str, Any]:
     """Download all publicly hosted PromptHMR weights into `dest_dir`."""
+    del python_exe, pip_index_url  # Preserved for CLI/caller backwards compatibility.
     resolved_dest = Path(dest_dir).resolve()
     resolved_dest.mkdir(parents=True, exist_ok=True)
-    py_exe = (python_exe or sys.executable).strip() or sys.executable
-    pip_idx = (pip_index_url or DEFAULT_PIP_INDEX).strip() or DEFAULT_PIP_INDEX
 
     selected = set(items) if items else set(PUBLIC_ITEM_IDS)
     unknown = selected - set(PUBLIC_ITEM_IDS)
@@ -536,41 +560,62 @@ def download_public_weights(
     _emit(progress_callback, f"目标权重目录: {resolved_dest}", 2)
     _check_cancelled(cancel_event)
 
-    if "prompthmr_repo" in selected:
-        _install_prompthmr_source(
-            resolved_dest,
-            cancel_event=cancel_event,
-            progress_callback=progress_callback,
-            base_pct=8,
-        )
+    failures: list[str] = []
+    steps: list[tuple[str, Callable[[], None]]] = [
+        (
+            "prompthmr_repo",
+            lambda: _install_prompthmr_source(
+                resolved_dest,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+                base_pct=8,
+            ),
+        ),
+        (
+            "phmr_checkpoint",
+            lambda: _download_phmr_checkpoint(
+                resolved_dest,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+                base_pct=25,
+            ),
+        ),
+        (
+            "yolov8x",
+            lambda: _download_yolov8x(
+                resolved_dest,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+                base_pct=65,
+            ),
+        ),
+        (
+            "smpl_supplementary",
+            lambda: _download_smpl_supplementary(
+                resolved_dest,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+                base_pct=82,
+            ),
+        ),
+    ]
+    for item_id, fn in steps:
+        if item_id not in selected:
+            continue
+        try:
+            fn()
+        except WeightsDownloadCancelledError:
+            raise
+        except Exception as exc:
+            failures.append(str(exc))
 
-    if "phmr_checkpoint" in selected:
-        _download_phmr_checkpoint(
-            resolved_dest,
-            py_exe,
-            pip_idx,
-            cancel_event=cancel_event,
-            progress_callback=progress_callback,
-            base_pct=25,
+    if failures:
+        summary = (
+            "部分公开权重无法从 ModelScope / Hugging Face 镜像拉取，请前往 Google Drive 手动下载后放入对应目录：\n- "
+            + "\n- ".join(failures)
         )
-
-    if "yolov8x" in selected:
-        _download_yolov8x(
-            resolved_dest,
-            cancel_event=cancel_event,
-            progress_callback=progress_callback,
-            base_pct=65,
-        )
-
-    if "smpl_supplementary" in selected:
-        _download_smpl_supplementary(
-            resolved_dest,
-            py_exe,
-            pip_idx,
-            cancel_event=cancel_event,
-            progress_callback=progress_callback,
-            base_pct=82,
-        )
+        _emit(progress_callback, summary, 100)
+        raise RuntimeError(summary)
 
     status = inspect_weights_status(resolved_dest)
     if status["missing_registration"]:
