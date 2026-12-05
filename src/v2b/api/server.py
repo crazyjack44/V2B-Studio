@@ -39,7 +39,14 @@ from ..modules.background_camera import normalize_camera_mode
 from ..modules.retarget_profile import default_rigify_profile
 from ..modules.retarget_studio_service import MAX_MODEL_UPLOAD_BYTES, RetargetStudioService
 from ..modules.video_slicer import build_default_shots_from_cuts, extract_filmstrip_thumbnails, parse_shot_plan
-from ..modules.video_validator import analyze_video_preflight, classify_pipeline_error
+from ..modules.video_validator import analyze_video_preflight
+from ..modules.weights_downloader import (
+    DEFAULT_PIP_INDEX,
+    WeightsDownloadCancelledError,
+    download_public_weights,
+    inspect_weights_status,
+    resolve_weights_root,
+), classify_pipeline_error
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = Path(os.environ["V2B_DATA_DIR"]).resolve() if os.environ.get("V2B_DATA_DIR", "").strip() else REPO_ROOT
@@ -262,6 +269,122 @@ class _AsyncJobManager:
 
 
 JOB_MANAGER = _AsyncJobManager()
+
+
+class _WeightsDownloadManager:
+    """Manage background public PromptHMR weight downloads for Web UI clients."""
+
+    def __init__(self) -> None:
+        self._lock = Lock()
+        self._status: str = "idle"  # idle | running | cancelling | cancelled | completed | failed
+        self._stage: str = "尚未启动权重下载"
+        self._progress: int = 0
+        self._root_dir: str = ""
+        self._error: str | None = None
+        self._logs: list[str] = []
+        self._cancel_event: Event | None = None
+        self._result: dict[str, Any] | None = None
+
+    def _append_log(self, msg: str) -> None:
+        if msg and (not self._logs or self._logs[-1] != msg):
+            self._logs.append(msg)
+            if len(self._logs) > 80:
+                del self._logs[:-80]
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "status": self._status,
+                "stage": self._stage,
+                "progress": self._progress,
+                "root_dir": self._root_dir,
+                "error": self._error,
+                "logs": list(self._logs),
+                "result": self._result,
+            }
+
+    def start(
+        self,
+        dest_dir: Path,
+        *,
+        pip_index_url: str | None = None,
+        items: list[str] | None = None,
+    ) -> dict[str, Any] | None:
+        with self._lock:
+            if self._status in {"running", "cancelling"}:
+                return None
+            cancel_ev = Event()
+            self._status = "running"
+            self._stage = "正在准备下载公开 PromptHMR 权重…"
+            self._progress = 1
+            self._root_dir = str(dest_dir.resolve())
+            self._error = None
+            self._result = None
+            self._logs = [self._stage]
+            self._cancel_event = cancel_ev
+
+        def _on_progress(msg: str, pct: int) -> None:
+            with self._lock:
+                if self._status in {"cancelled", "failed", "completed"}:
+                    return
+                if cancel_ev.is_set():
+                    self._status = "cancelling"
+                    self._stage = "正在中止权重下载…"
+                else:
+                    self._stage = msg
+                self._progress = max(self._progress, max(0, min(99, int(pct))))
+                self._append_log(msg)
+
+        def _runner() -> None:
+            try:
+                res = download_public_weights(
+                    dest_dir,
+                    pip_index_url=pip_index_url or DEFAULT_PIP_INDEX,
+                    items=items,
+                    progress_callback=_on_progress,
+                    cancel_event=cancel_ev,
+                )
+            except WeightsDownloadCancelledError:
+                with self._lock:
+                    self._status = "cancelled"
+                    self._stage = "权重下载已取消"
+                    self._append_log(self._stage)
+            except Exception as exc:
+                with self._lock:
+                    if cancel_ev.is_set():
+                        self._status = "cancelled"
+                        self._stage = "权重下载已取消"
+                    else:
+                        self._status = "failed"
+                        self._error = str(exc)
+                        self._stage = f"权重下载失败: {exc}"
+                    self._append_log(self._stage)
+            else:
+                with self._lock:
+                    self._status = "completed"
+                    self._progress = 100
+                    self._result = res
+                    self._stage = (
+                        "公开权重下载完成，请按提示补充 SMPL-X / SMPL 人体模型。"
+                        if res.get("missing_registration")
+                        else "全部 PromptHMR 权重与人体模型已就绪！"
+                    )
+                    self._append_log(self._stage)
+
+        Thread(target=_runner, name="v2b-weights-download", daemon=True).start()
+        return self.snapshot()
+
+    def cancel(self) -> dict[str, Any]:
+        with self._lock:
+            if self._cancel_event is not None and self._status == "running":
+                self._cancel_event.set()
+                self._status = "cancelling"
+                self._stage = "正在中止权重下载…"
+                self._append_log(self._stage)
+        return self.snapshot()
+
+
+WEIGHTS_DOWNLOAD_MANAGER = _WeightsDownloadManager()
 
 
 def _detect_gpu_profile() -> dict:
@@ -907,6 +1030,16 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
         if path == "/api/storage/summary":
             self._send_json(200, _storage_summary())
             return
+        if path == "/api/weights/status":
+            weights_root = resolve_weights_root(REPO_ROOT, DATA_DIR)
+            self._send_json(
+                200,
+                {
+                    "weights": inspect_weights_status(weights_root),
+                    "download": WEIGHTS_DOWNLOAD_MANAGER.snapshot(),
+                },
+            )
+            return
         if path == "/api/jobs":
             self._send_json(200, {"jobs": _job_history()})
             return
@@ -1487,6 +1620,35 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/storage/cleanup":
             self._process_storage_cleanup()
+            return
+        if parsed.path == "/api/weights/download":
+            if not self._allow_local_origin():
+                return
+            req = self._read_json_body()
+            weights_root = resolve_weights_root(REPO_ROOT, DATA_DIR)
+            pip_index_url = str(req.get("pip_index_url") or DEFAULT_PIP_INDEX).strip() or DEFAULT_PIP_INDEX
+            raw_items = req.get("items")
+            items = [str(item).strip() for item in raw_items if str(item).strip()] if isinstance(raw_items, list) else None
+            try:
+                snap = WEIGHTS_DOWNLOAD_MANAGER.start(
+                    weights_root,
+                    pip_index_url=pip_index_url,
+                    items=items,
+                )
+            except (ValueError, OSError) as exc:
+                self._send_error(400, exc)
+                return
+            if snap is None:
+                self._send_error(409, "已有权重下载任务正在进行中。")
+                return
+            self._send_json(202, {"weights": inspect_weights_status(weights_root), "download": snap})
+            return
+        if parsed.path == "/api/weights/cancel":
+            if not self._allow_local_origin():
+                return
+            snap = WEIGHTS_DOWNLOAD_MANAGER.cancel()
+            weights_root = resolve_weights_root(REPO_ROOT, DATA_DIR)
+            self._send_json(200, {"weights": inspect_weights_status(weights_root), "download": snap})
             return
         if parsed.path == "/api/jobs/run-shots":
             self._process_run_shots()

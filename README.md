@@ -31,7 +31,7 @@
 
 <br />
 
-[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求)
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求)
 
 </div>
 
@@ -136,6 +136,7 @@ src/v2b/
 └── modules/
     ├── video_validator.py      # 输入视频格式、帧率与编码校验
     ├── video_slicer.py         # 多镜头切分与片段裁剪
+    ├── weights_downloader.py   # PromptHMR 模型权重检测与一键下载
     ├── prompthmr_cache.py      # 逐帧推理缓存加载与世界坐标对齐
     ├── prompthmr_video.py      # PromptHMR 推理调用封装
     ├── background_camera.py    # 前景掩码排除与 COLMAP 背景相机位姿求解
@@ -158,4 +159,28 @@ src/v2b/
 - **Blender**：建议安装 **Blender 4.5+**
 - **首次启动配置**：打开桌面端应用后会自动进入环境配置向导，可一键检测或指定本地 Blender 路径与推理 Python 环境。外部深度学习模型权重（PromptHMR / SMPL-X / YOLO）需按照各自上游开源或非商业许可协议自行获取。
 - **角色模型说明**：本仓库与 Release 安装包不含预设角色 `.blend` 文件，启动后可在 **Retarget Studio** 中直接导入开源角色（如 [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0、[Quaternius](https://quaternius.com) CC0）或任意自定义 `.blend` / `.fbx` 绑定模型。
+
+---
+
+## 🧩 模型权重下载
+
+V2B Studio 支持在应用内**一键自动下载公开权重**（无需逐个手动找链接）：
+- **桌面端向导 / Web UI**：点击右上角 **模型权重**（或配置向导第 ⑤ 步）中的 **一键下载公开权重** 按钮。
+- **命令行**：
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m v2b.modules.weights_downloader --dest weights/PromptHMR
+```
+
+### 部分权重官方链接参考
+
+| 权重内容 | 存放路径 | 获取方式与官方链接 |
+| --- | --- | --- |
+| **PromptHMR 推理源码** | `prompt_hmr/` | [yufu-wang/PromptHMR](https://github.com/yufu-wang/PromptHMR)（支持一键下载） |
+| **PromptHMR 主模型权重**（`checkpoint.ckpt`） | `data/pretrain/phmr/` | [Google Drive 权重目录](https://drive.google.com/drive/folders/1EQ7arZz135T-WpxkS_K1R_hjZp3prh-y?usp=share_link) · [官方 fetch_data.sh](https://github.com/yufu-wang/PromptHMR/blob/main/scripts/fetch_data.sh)（支持一键下载） |
+| **YOLOv8x 检测权重**（`yolov8x.pt`） | `data/pretrain/` | [Ultralytics Releases](https://github.com/ultralytics/assets/releases/download/v8.2.0/yolov8x.pt)（支持一键下载） |
+| **SMPL 映射补充参数**（`smpl_mean_params.npz`、`smplx2smpl.pkl`） | `data/`、`data/body_models/` | [Google Drive 补充目录](https://drive.google.com/drive/folders/1JU7CuU2rKkwD7WWjvSZJKpQFFk_Z6NL7?usp=share_link) · [smplx 补充文件](https://drive.google.com/file/d/1v9Qy7ZXWcTM8_a9K2nSLyyVrJMFYcUOk/view)（支持一键下载） |
+| **SMPL-X 人体模型**（`SMPLX_NEUTRAL.npz`） | `data/body_models/smplx/` | [SMPL-X 官网](https://smpl-x.is.tue.mpg.de/)（需免费注册登录） |
+| **SMPL 人体模型**（`SMPL_NEUTRAL.pkl`） | `data/body_models/smpl/` | [SMPL 官网](https://smpl.is.tue.mpg.de/)（需免费注册登录） |
 

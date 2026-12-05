@@ -31,7 +31,7 @@
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements)
+[Promo Video](#-promo-video) · [Download](#-download) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements)
 
 </div>
 
@@ -137,6 +137,7 @@ src/v2b/
 └── modules/
     ├── video_validator.py      # Input MP4 format, FPS & codec validation
     ├── video_slicer.py         # Multi-shot cut detection & clip slicing
+    ├── weights_downloader.py   # PromptHMR weight inspection & one-click downloader
     ├── prompthmr_cache.py      # Per-frame prediction cache & world-space alignment
     ├── prompthmr_video.py      # PromptHMR inference wrapper
     ├── background_camera.py    # Foreground masking & COLMAP camera recovery
@@ -159,5 +160,29 @@ src/v2b/
 - **Blender**: **Blender 4.5+** recommended (verified round-trip on Blender 5.3)
 - **First-Launch Setup**: The built-in setup wizard guides you through configuring local Blender and Python inference paths. External model weights (PromptHMR / SMPL-X / YOLO) must be obtained separately in accordance with their respective upstream licenses.
 - **Character Models**: Neither this repository nor the Release packages bundle any preset character `.blend` file. Import any open-source rig (e.g., [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0, [Quaternius](https://quaternius.com) CC0) or custom `.blend` / `.fbx` character inside **Retarget Studio**.
+
+---
+
+## 🧩 Model Weights
+
+V2B Studio provides a built-in **one-click public weights downloader**:
+- **Desktop Setup Wizard / Web UI**: Click **模型权重 (Model Weights)** in the top bar (or step ⑤ in Setup Wizard) and press **一键下载公开权重** to download the public PromptHMR source, `checkpoint.ckpt`, `yolov8x.pt`, and SMPL supplementary files.
+- **CLI**:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m v2b.modules.weights_downloader --dest weights/PromptHMR
+```
+
+### Official Weight Links
+
+| Weight / Asset | Relative Path | Official Source & Download |
+| --- | --- | --- |
+| **PromptHMR Inference Code** | `prompt_hmr/` | [yufu-wang/PromptHMR](https://github.com/yufu-wang/PromptHMR) (one-click supported) |
+| **PromptHMR Checkpoint** (`checkpoint.ckpt`) | `data/pretrain/phmr/` | [Google Drive Folder](https://drive.google.com/drive/folders/1EQ7arZz135T-WpxkS_K1R_hjZp3prh-y?usp=share_link) · [Official fetch_data.sh](https://github.com/yufu-wang/PromptHMR/blob/main/scripts/fetch_data.sh) (one-click supported) |
+| **YOLOv8x Detector** (`yolov8x.pt`) | `data/pretrain/` | [Ultralytics Releases](https://github.com/ultralytics/assets/releases/download/v8.2.0/yolov8x.pt) (one-click supported) |
+| **SMPL Supplementary Files** (`smpl_mean_params.npz`, `smplx2smpl.pkl`) | `data/`, `data/body_models/` | [Google Drive Folder](https://drive.google.com/drive/folders/1JU7CuU2rKkwD7WWjvSZJKpQFFk_Z6NL7?usp=share_link) · [smplx File](https://drive.google.com/file/d/1v9Qy7ZXWcTM8_a9K2nSLyyVrJMFYcUOk/view) (one-click supported) |
+| **SMPL-X Body Model** (`SMPLX_NEUTRAL.npz`) | `data/body_models/smplx/` | [SMPL-X Official Site](https://smpl-x.is.tue.mpg.de/) (free registration required) |
+| **SMPL Body Model** (`SMPL_NEUTRAL.pkl`) | `data/body_models/smpl/` | [SMPL Official Site](https://smpl.is.tue.mpg.de/) (free registration required) |
 
 ---
