@@ -25,7 +25,7 @@ python -m pip install -e ".[mcp]"
 ### `stdio` 模式（默认，推荐用于 Antigravity / Claude Desktop / Cursor）
 
 ```powershell
-$env:PYTHONPATH = "path/to/V2B-Studio/src"
+$env:PYTHONPATH = "f:\Videoto3D\src"
 python -m v2b.mcp_server
 ```
 
@@ -38,7 +38,7 @@ v2b-mcp
 ### `streamable-http` 模式（本地 HTTP MCP 服务）
 
 ```powershell
-$env:PYTHONPATH = "path/to/V2B-Studio/src"
+$env:PYTHONPATH = "f:\Videoto3D\src"
 python -m v2b.mcp_server --transport streamable-http --host 127.0.0.1 --port 8765
 ```
 
@@ -58,25 +58,27 @@ python -m v2b.mcp_server --transport streamable-http --host 127.0.0.1 --port 876
     "v2b-studio": {
       "command": "python",
       "args": ["-m", "v2b.mcp_server"],
-      "cwd": "path/to/V2B-Studio",
+      "cwd": "F:/Videoto3D",
       "env": {
-        "PYTHONPATH": "path/to/V2B-Studio/src"
+        "PYTHONPATH": "F:/Videoto3D/src"
       }
     }
   }
 }
 ```
 
-如果使用独立的 Conda / venv Python，建议把 `"command"` 写为解释器绝对路径（例如 `"path/to/python.exe"`）。
+如果使用独立的 Conda / venv Python，建议把 `"command"` 写为解释器绝对路径（例如 `"D:/anaconda/python.exe"`）。
 
 ---
 
 ## 4. 提供的 Tools 与 Resources
 
-### Tools（16 个）
+### Tools（18 个）
 
 | 类别 | Tool 名称 | 说明 |
 | --- | --- | --- |
+| Live Link | `v2b_blender_live_status` | 检测本机正在运行的 Blender Live Link 插件监听状态 |
+| Live Link | `v2b_sync_to_live_blender` | 将指定任务导出的 `.blend` 无损热同步到正在运行的 Blender（仅限本地回环） |
 | 环境与存储 | `v2b_health` | 检查显卡 VRAM 配额、Blender 可用性、当前运行中任务及输出目录 |
 | 环境与存储 | `v2b_storage_summary` | 查看 `outputs/`、临时上传与预览缓存占用空间 |
 | 镜头预检 | `v2b_preflight_video` | 校验本地视频格式、分辨率/FPS，并自动检测镜头切分点（`default_shots`） |

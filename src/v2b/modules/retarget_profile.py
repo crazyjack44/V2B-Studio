@@ -163,6 +163,68 @@ def _mat_to_quat_wxyz(m: list[list[float]]) -> list[float]:
     return [w / norm, x / norm, y / norm, z / norm]
 
 
+def _quat_wxyz_to_mat(q: list[float] | tuple[float, ...]) -> list[list[float]]:
+    w, x, y, z = float(q[0]), float(q[1]), float(q[2]), float(q[3])
+    norm = math.sqrt(w * w + x * x + y * y + z * z) or 1.0
+    w, x, y, z = w / norm, x / norm, y / norm, z / norm
+    return [
+        [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
+        [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
+        [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y)],
+    ]
+
+
+_CAMERA_TO_WORLD_MAT = (
+    (1.0, 0.0, 0.0),
+    (0.0, 0.0, 1.0),
+    (0.0, -1.0, 0.0),
+)
+_WORLD_TO_CAMERA_MAT = (
+    (1.0, 0.0, 0.0),
+    (0.0, 0.0, -1.0),
+    (0.0, 1.0, 0.0),
+)
+
+
+def rotate_pose_frame_yaw(frame: dict[str, Any], yaw_deg: float) -> dict[str, Any]:
+    """Rotate a single SMPL-X pose frame in-place around World Z (pivoted at pelvis) by `yaw_deg`."""
+    out = copy.deepcopy(frame)
+    angle = float(yaw_deg or 0.0)
+    if abs(angle) <= 1e-6:
+        out["test_yaw_deg"] = 0.0
+        return out
+
+    rz = _euler_xyz_to_mat(0.0, 0.0, angle)
+    pelvis = [float(v) for v in (out.get("root_translation") or [0.0, 0.0, 0.0])]
+    pts = out.get("joint_positions_world") or []
+    rotated_pts: list[list[float]] = []
+    for pt in pts:
+        rel = [float(pt[0]) - pelvis[0], float(pt[1]) - pelvis[1], float(pt[2]) - pelvis[2]]
+        rot_rel = _mat_vec(rz, rel)
+        rotated_pts.append([
+            round(pelvis[0] + rot_rel[0], 6),
+            round(pelvis[1] + rot_rel[1], 6),
+            round(pelvis[2] + rot_rel[2], 6),
+        ])
+    out["joint_positions_world"] = rotated_pts
+    out["root_translation"] = [round(v, 6) for v in pelvis]
+
+    quats = list(out.get("joint_rotations_quat") or [])
+    if quats:
+        r0 = _quat_wxyz_to_mat(quats[0])
+        rot_space = str(out.get("rotation_space", "smplx_local_world_root"))
+        if rot_space == "smplx_local_camera_root":
+            rz_cam = _mat_mul(_mat_mul(_WORLD_TO_CAMERA_MAT, rz), _CAMERA_TO_WORLD_MAT)
+            r0_new = _mat_mul(rz_cam, r0)
+        else:
+            r0_new = _mat_mul(rz, r0)
+        quats[0] = [round(v, 6) for v in _mat_to_quat_wxyz(r0_new)]
+        out["joint_rotations_quat"] = quats
+
+    out["test_yaw_deg"] = round(angle, 2)
+    return out
+
+
 def build_smplx_calibration_frame(
     pose_id: str,
     local_eulers_deg: dict[int, tuple[float, float, float]],
@@ -314,6 +376,52 @@ CALIBRATION_POSE_SPECS: tuple[dict[str, Any], ...] = (
         },
         "foot_contact": [1.0, 1.0, 1.0, 1.0],
     },
+    {
+        "pose_id": "turn_45",
+        "name": "转身 45° 检验 (Turn 45°)",
+        "description": "模拟真实视频中人物斜向转身 45° 并带手腕/踝部多轴转动，专门暴露 Y-up/Z-up 轴错位与骨盆侧倾。",
+        "root_euler_world_deg": (0.0, 0.0, 45.0),
+        "local_eulers_deg": {
+            1: (-18.0, 0.0, 4.0),
+            2: (14.0, 0.0, -4.0),
+            3: (4.0, -6.0, 0.0),
+            4: (16.0, 0.0, 0.0),
+            5: (22.0, 0.0, 0.0),
+            6: (3.0, -6.0, 0.0),
+            7: (4.0, 0.0, 0.0),
+            8: (14.0, 0.0, 0.0),
+            12: (-3.0, 12.0, 0.0),
+            16: (0.0, 16.0, -56.0),
+            17: (0.0, 22.0, 56.0),
+            18: (0.0, -34.0, 0.0),
+            19: (0.0, 38.0, 0.0),
+            20: (12.0, -24.0, 10.0),
+            21: (12.0, 24.0, -10.0),
+        },
+        "foot_contact": [1.0, 1.0, 0.0, 1.0],
+    },
+    {
+        "pose_id": "side_90",
+        "name": "侧面 90° 转向 (Side 90°)",
+        "description": "模拟真实视频中人物侧身 90° 行走，检查转向后躯干是否保持直立以及四肢/手腕朝向是否一致。",
+        "root_euler_world_deg": (0.0, 0.0, 90.0),
+        "local_eulers_deg": {
+            1: (-22.0, 0.0, 2.0),
+            2: (16.0, 0.0, -2.0),
+            3: (5.0, -5.0, 0.0),
+            4: (20.0, 0.0, 0.0),
+            5: (24.0, 0.0, 0.0),
+            7: (5.0, 0.0, 0.0),
+            8: (16.0, 0.0, 0.0),
+            16: (0.0, 20.0, -60.0),
+            17: (0.0, 20.0, 60.0),
+            18: (0.0, -30.0, 0.0),
+            19: (0.0, 35.0, 0.0),
+            20: (8.0, -18.0, 8.0),
+            21: (8.0, 18.0, -8.0),
+        },
+        "foot_contact": [1.0, 1.0, 0.0, 1.0],
+    },
 )
 
 
@@ -334,6 +442,7 @@ def get_builtin_pose_frame(pose_id: str) -> dict[str, Any]:
             return build_smplx_calibration_frame(
                 spec["pose_id"],
                 spec["local_eulers_deg"],
+                root_euler_world_deg=tuple(spec.get("root_euler_world_deg", (0.0, 0.0, 0.0))),
                 foot_contact=spec.get("foot_contact"),
             )
     raise ValueError(f"Unknown built-in calibration pose: {pose_id}")
@@ -639,10 +748,18 @@ def _detect_side(name: str) -> str | None:
 
 def _bone_priority(name: str, is_deform: bool) -> int:
     low = _normalize_token(name)
-    # Prefer FK control bones over generic bones, and penalize internal helper/IK/MCH/ORG bones
+    # Prefer FK control bones over generic bones, and penalize internal helper/IK/MCH/ORG/twist/leaf bones
     score = 0
     if any(tok in low for tok in ("mch-", "org-", "mch_", "org_", "ik_", "_ik", ".ik", "pole", "tweak", "vis", "wgt", "gizmo")):
         score -= 100
+    if any(tok in low for tok in ("sharebone", "share_bone", "corrective", "helper")):
+        score -= 90
+    if re.search(r"([._\-](end|nub|leaf|tip|dummy)$|end_?site)", low):
+        score -= 80
+    if re.search(r"(twist|roll)(?:[._\-]?\d+|$)", low) or any(
+        tok in low for tok in ("_twist", ".twist", "-twist", "twist_", "twist.")
+    ):
+        score -= 65
     if "fk" in low:
         score += 35
     if low.startswith("def-") or low.startswith("def_"):
@@ -683,13 +800,13 @@ def _find_best_bone(
     return candidates[0][2]
 
 
-# Ordered regex patterns for automatic bone discovery across Rigify, Mixamo, ARP, VRM, Unreal, Generic
+# Ordered regex patterns for automatic bone discovery across Rigify, Mixamo, CC4/iClone8, ARP, VRM, Unreal, Generic
 _AUTO_PATTERNS: dict[int, tuple[str | None, tuple[str, ...]]] = {
-    3: (None, (r"^spine_fk$", r"^spine$", r"^spine[._\-]?0?1$", r"lower.?spine", r"abdomen", r"waist")),
-    6: (None, (r"^spine_fk\.002$", r"^spine[._\-]?0?2$", r"^spine1$", r"mid.?spine", r"upper.?abdomen", r"chest")),
-    9: (None, (r"^spine_fk\.003$", r"^spine[._\-]?0?3$", r"^spine2$", r"upper.?chest", r"chest", r"thorax")),
-    12: (None, (r"^neck$", r"neck[._\-]?0?1", r"neck")),
-    15: (None, (r"^head$", r"head[._\-]?0?1", r"head")),
+    3: (None, (r"^spine_fk$", r"^spine$", r"^spine[._\-]?0?1$", r"(^|[._\-])spine$", r"(^|[._\-])waist$", r"(^|[._\-])spine[._\-]?0?1$", r"lower.?spine", r"abdomen", r"waist")),
+    6: (None, (r"^spine_fk\.002$", r"^spine1$", r"^spine[._\-]?0?2$", r"(^|[._\-])spine[._\-]?0?1$", r"(^|[._\-])spine[._\-]?0?2$", r"mid.?spine", r"upper.?abdomen", r"chest")),
+    9: (None, (r"^spine_fk\.003$", r"^spine2$", r"^spine[._\-]?0?3$", r"(^|[._\-])spine[._\-]?0?2$", r"(^|[._\-])spine[._\-]?0?3$", r"upper.?chest", r"chest", r"thorax")),
+    12: (None, (r"^neck$", r"(^|[._\-])neck$", r"neck[._\-]?0?1$", r"necktwist[._\-]?0?1$", r"neck[._\-]?0?1", r"neck")),
+    15: (None, (r"^head$", r"(^|[._\-])head$", r"head[._\-]?0?1", r"head")),
     13: ("L", (r"shoulder", r"clavicle", r"collar")),
     14: ("R", (r"shoulder", r"clavicle", r"collar")),
     16: ("L", (r"upper.?arm", r"up.?arm", r"bicep", r"^leftarm$", r"arm_fk", r"(^|[._\-])arm([._\-]|$)")) ,
@@ -705,6 +822,92 @@ _AUTO_PATTERNS: dict[int, tuple[str | None, tuple[str, ...]]] = {
     7: ("L", (r"foot", r"ankle")),
     8: ("R", (r"foot", r"ankle")),
 }
+
+_REALLUSION_CC_BONE_TARGETS: dict[int, tuple[str, ...]] = {
+    3: ("waist", "spine01"),
+    6: ("spine01",),
+    9: ("spine02",),
+    12: ("neck", "necktwist01", "neck01", "neck_01"),
+    15: ("head",),
+    13: ("l_clavicle",),
+    14: ("r_clavicle",),
+    16: ("l_upperarm",),
+    17: ("r_upperarm",),
+    18: ("l_forearm",),
+    19: ("r_forearm",),
+    20: ("l_hand",),
+    21: ("r_hand",),
+    1: ("l_thigh",),
+    2: ("r_thigh",),
+    4: ("l_calf",),
+    5: ("r_calf",),
+    7: ("l_foot",),
+    8: ("r_foot",),
+}
+
+
+def _strip_reallusion_prefix(name: str) -> str:
+    low = _normalize_token(name)
+    for prefix in ("cc_base_", "cc_game_"):
+        if low.startswith(prefix):
+            return low[len(prefix):]
+    return low
+
+
+def _build_reallusion_token_map(bones: list[dict[str, Any]]) -> dict[str, str]:
+    """Map canonical lowercase Reallusion tokens (without CC_Base_ prefix) to actual bone names."""
+    token_map: dict[str, tuple[int, str]] = {}
+    for bone in bones:
+        name = bone["name"]
+        low = _normalize_token(name)
+        key = _strip_reallusion_prefix(name)
+        # Prefer explicit CC_Base_ bones over non-prefixed duplicates, and deform bones over non-deform helpers
+        prio = (20 if low.startswith("cc_base_") else 0) + (5 if bone.get("is_deform") else 0)
+        prev = token_map.get(key)
+        if prev is None or (prio, -len(name)) > (prev[0], -len(prev[1])):
+            token_map[key] = (prio, name)
+    return {k: v[1] for k, v in token_map.items()}
+
+
+def _is_reallusion_cc_rig(bones: list[dict[str, Any]], token_map: dict[str, str]) -> bool:
+    """Detect Reallusion iClone 8 / Character Creator (CC3/CC3+/CC4/ActorCore) skeletons."""
+    has_cc_prefix = any(_normalize_token(b["name"]).startswith(("cc_base_", "cc_game_")) for b in bones)
+    has_rl_root = any(k in token_map for k in ("rl_boneroot", "boneroot", "bone_root"))
+    core_hits = sum(
+        1 for key in ("hip", "waist", "l_thigh", "r_thigh", "l_upperarm", "r_upperarm") if key in token_map
+    )
+    if has_cc_prefix and core_hits >= 4:
+        return True
+    if has_rl_root and "hip" in token_map and "waist" in token_map and ("l_thigh" in token_map or "l_upperarm" in token_map):
+        return True
+    return False
+
+
+def _is_bone_ancestor(bone_map: dict[str, dict[str, Any]], ancestor: str, descendant: str) -> bool:
+    if not ancestor or not descendant or descendant not in bone_map:
+        return False
+    cur: str | None = descendant
+    seen: set[str] = set()
+    while cur and cur not in seen:
+        if cur == ancestor:
+            return True
+        seen.add(cur)
+        parent = bone_map.get(cur, {}).get("parent")
+        cur = str(parent) if parent else None
+    return False
+
+
+def _estimate_forward_yaw_deg(inspection: dict[str, Any]) -> float:
+    rest_fwd = inspection.get("rest_forward") or [0.0, -1.0, 0.0]
+    fx, fy = float(rest_fwd[0]), float(rest_fwd[1])
+    if fx * fx + fy * fy <= 1e-4:
+        return 0.0
+    angle = math.degrees(math.atan2(fx, -fy))
+    for cardinal in (0.0, 90.0, -90.0, 180.0, -180.0):
+        if abs(angle - cardinal) < 15.0:
+            angle = 0.0 if abs(cardinal) == 0.0 else (180.0 if abs(cardinal) == 180.0 else cardinal)
+            break
+    return round(angle, 1)
 
 _DEFAULT_TIP_BY_SMPL: dict[int, int | None] = {
     item["smpl_index"]: item["tip_smpl_index"] for item in RIGIFY_DEFAULT_BONE_MAPPINGS
@@ -765,14 +968,27 @@ def build_auto_profile_from_inspection(
                 toe["enabled"] = False
         return prof
 
-    # General auto-mapping (Mixamo / ARP / VRM / custom rigs)
+    # Fast path 2: Reallusion iClone 8 / Character Creator (CC3/CC3+/CC4/ActorCore) rig match
+    cc_tokens = _build_reallusion_token_map(bones)
+    is_reallusion_cc = _is_reallusion_cc_rig(bones, cc_tokens)
+    bone_map = {b["name"]: b for b in bones}
+
+    # General auto-mapping (CC4/iClone8 / Mixamo / ARP / VRM / custom rigs)
     used: set[str] = set()
     bone_mappings: list[dict[str, Any]] = []
     order = (3, 6, 9, 12, 15, 13, 14, 16, 17, 18, 19, 20, 21, 1, 2, 4, 5, 7, 8)
     for smpl_idx in order:
-        side, patterns = _AUTO_PATTERNS[smpl_idx]
-        # Avoid matching Mixamo LeftShoulder as LeftArm by resolving collars carefully
-        matched = _find_best_bone(bones, patterns, side=side, exclude=used)
+        matched = ""
+        if is_reallusion_cc:
+            for key in _REALLUSION_CC_BONE_TARGETS.get(smpl_idx, ()):
+                cand = cc_tokens.get(key, "")
+                if cand and cand not in used:
+                    matched = cand
+                    break
+        if not matched:
+            side, patterns = _AUTO_PATTERNS[smpl_idx]
+            # Avoid matching Mixamo LeftShoulder as LeftArm by resolving collars carefully
+            matched = _find_best_bone(bones, patterns, side=side, exclude=used)
         if matched:
             used.add(matched)
         bone_mappings.append({
@@ -796,10 +1012,19 @@ def build_auto_profile_from_inspection(
             mapping_by_idx[collar_idx]["target_bone"] = ""
             mapping_by_idx[collar_idx]["enabled"] = False
 
-    # Toe mappings
+    # Toe mappings (prefer weighted ToeBase / ball over unweighted leaf Toe_End / ShareBone)
     toe_mappings: list[dict[str, Any]] = []
     for side, parent_idx, slot in (("L", 7, 1), ("R", 8, 3)):
-        toe_bone = _find_best_bone(bones, (r"toe", r"ball"), side=side, exclude=used)
+        toe_bone = ""
+        if is_reallusion_cc:
+            prefix = "l_" if side == "L" else "r_"
+            for key in (f"{prefix}toebase", f"{prefix}toe"):
+                cand = cc_tokens.get(key, "")
+                if cand and cand not in used:
+                    toe_bone = cand
+                    break
+        if not toe_bone:
+            toe_bone = _find_best_bone(bones, (r"toe.?base", r"^toe", r"ball", r"toe"), side=side, exclude=used)
         if toe_bone:
             used.add(toe_bone)
         toe_mappings.append({
@@ -812,23 +1037,72 @@ def build_auto_profile_from_inspection(
         })
 
     # Root & torso detection
-    root_bone = _find_best_bone(bones, (r"^root$", r"master", r"global", r"^hips$", r"pelvis", r"cog"), side=None)
-    if not root_bone:
-        top_bones = [b["name"] for b in bones if not b.get("parent")]
-        root_bone = top_bones[0] if top_bones else (bones[0]["name"] if bones else "")
-    torso_bone = _find_best_bone(
-        bones, (r"^torso$", r"^hips$", r"pelvis", r"^cog$"), side=None, exclude={root_bone}
-    )
-    # Only treat torso_bone as a decoupled pelvis if root_bone is near ground (z < 0.25) and torso is above it
-    bone_map = {b["name"]: b for b in bones}
-    decouple = False
-    if root_bone and torso_bone and root_bone in bone_map and torso_bone in bone_map:
-        root_z = bone_map[root_bone]["head_world"][2]
-        torso_z = bone_map[torso_bone]["head_world"][2]
-        if abs(root_z) < 0.25 and torso_z > 0.35:
-            decouple = True
+    if is_reallusion_cc:
+        # In CC4/iClone 8, CC_Base_Hip is the true parent of BOTH upper body (CC_Base_Waist) and
+        # lower body (CC_Base_Pelvis -> Thighs). Never drive CC_Base_Pelvis as root/torso!
+        hip_bone = cc_tokens.get("hip", "")
+        ground_root = ""
+        for key in ("rl_boneroot", "boneroot", "bone_root", "root"):
+            cand = cc_tokens.get(key, "")
+            if cand and cand != hip_bone:
+                ground_root = cand
+                break
+        decouple = False
+        if ground_root and hip_bone and ground_root in bone_map and hip_bone in bone_map:
+            root_z = bone_map[ground_root]["head_world"][2]
+            hip_z = bone_map[hip_bone]["head_world"][2]
+            if abs(root_z) < 0.25 and hip_z > 0.35:
+                root_bone = ground_root
+                torso_bone = hip_bone
+                decouple = True
+            else:
+                root_bone = hip_bone
+                torso_bone = ""
         else:
+            root_bone = hip_bone or ground_root
             torso_bone = ""
+        if not root_bone:
+            top_bones = [b["name"] for b in bones if not b.get("parent")]
+            root_bone = top_bones[0] if top_bones else (bones[0]["name"] if bones else "")
+    else:
+        root_bone = _find_best_bone(
+            bones,
+            (r"^root$", r"^(rl_)?bone_?root$", r"master", r"global", r"^hips?$", r"(^|[._\-])hips?$", r"pelvis", r"cog"),
+            side=None,
+        )
+        if not root_bone:
+            top_bones = [b["name"] for b in bones if not b.get("parent")]
+            root_bone = top_bones[0] if top_bones else (bones[0]["name"] if bones else "")
+        torso_bone = _find_best_bone(
+            bones,
+            (r"^torso$", r"^hips?$", r"(^|[._\-])hips?$", r"pelvis", r"^cog$"),
+            side=None,
+            exclude={root_bone},
+        )
+        # Only treat torso_bone as a decoupled pelvis if root_bone is near ground (z < 0.25) and torso is above it
+        decouple = False
+        if root_bone and torso_bone and root_bone in bone_map and torso_bone in bone_map:
+            root_z = bone_map[root_bone]["head_world"][2]
+            torso_z = bone_map[torso_bone]["head_world"][2]
+            if abs(root_z) < 0.25 and torso_z > 0.35:
+                decouple = True
+            else:
+                torso_bone = ""
+
+        # Structural safety guard: if the chosen pelvis bone only drives legs (e.g. CC_Base_Pelvis)
+        # while its parent drives both spine and legs (e.g. CC_Base_Hip), promote to the parent bone.
+        spine1_b = mapping_by_idx[3]["target_bone"]
+        thigh_l_b = mapping_by_idx[1]["target_bone"]
+        driver_key = "torso" if decouple else "root"
+        driver_bone = torso_bone if decouple else root_bone
+        if driver_bone and spine1_b and thigh_l_b:
+            if _is_bone_ancestor(bone_map, driver_bone, thigh_l_b) and not _is_bone_ancestor(bone_map, driver_bone, spine1_b):
+                parent_b = str(bone_map.get(driver_bone, {}).get("parent") or "")
+                if parent_b and parent_b != root_bone and _is_bone_ancestor(bone_map, parent_b, spine1_b) and _is_bone_ancestor(bone_map, parent_b, thigh_l_b):
+                    if driver_key == "torso":
+                        torso_bone = parent_b
+                    else:
+                        root_bone = parent_b
 
     # Auto-detect IK/FK custom properties
     ik_fk_switches: list[dict[str, Any]] = []
@@ -914,24 +1188,14 @@ def build_auto_profile_from_inspection(
     ik_caps = summarize_ik_capabilities(ik_chains)
 
     # Estimate yaw correction if character rest forward differs from -Y
-    rest_fwd = inspection.get("rest_forward") or [0.0, -1.0, 0.0]
-    fx, fy = float(rest_fwd[0]), float(rest_fwd[1])
-    forward_yaw_deg = 0.0
-    if fx * fx + fy * fy > 1e-4:
-        # Angle from standard -Y (0, -1) to (fx, fy)
-        angle = math.degrees(math.atan2(fx, -fy))
-        # Snap near cardinal angles if within 15 deg so clean rigs don't get noisy 2.3 deg offsets
-        for cardinal in (0.0, 90.0, -90.0, 180.0, -180.0):
-            if abs(angle - cardinal) < 15.0:
-                angle = 0.0 if abs(cardinal) == 0.0 else (180.0 if abs(cardinal) == 180.0 else cardinal)
-                break
-        forward_yaw_deg = round(angle, 1)
+    forward_yaw_deg = _estimate_forward_yaw_deg(inspection)
 
+    default_profile_suffix = "_CC4_FK" if is_reallusion_cc else "_FK映射"
     now = _dt.datetime.now(_dt.timezone.utc).astimezone().isoformat(timespec="seconds")
     return {
         "schema_version": PROFILE_SCHEMA_VERSION,
         "profile_id": f"profile_{uuid.uuid4().hex[:10]}",
-        "name": profile_name or f"{Path(filename).stem}_FK映射",
+        "name": profile_name or f"{Path(filename).stem}{default_profile_suffix}",
         "created_at": now,
         "updated_at": now,
         "character_model": {

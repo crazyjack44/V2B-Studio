@@ -24,6 +24,7 @@ from .retarget_profile import (
     list_saved_profiles,
     load_profile_file,
     load_scene_motion_frame,
+    rotate_pose_frame_yaw,
     save_profile_file,
     validate_and_normalize_profile,
 )
@@ -212,9 +213,11 @@ class RetargetStudioService:
 
     def _builtin_cache_key(self) -> dict:
         script = self.blender_scripts_dir / "retarget_studio.py"
+        retarget_script = self.blender_scripts_dir / "retarget.py"
         return {
             "sha256": hashlib.sha256(self.builtin_model_path.read_bytes()).hexdigest(),
             "script_mtime_ns": script.stat().st_mtime_ns if script.is_file() else None,
+            "retarget_mtime_ns": retarget_script.stat().st_mtime_ns if retarget_script.is_file() else None,
         }
 
     @staticmethod
@@ -304,14 +307,22 @@ class RetargetStudioService:
         actor_id: str | None = None,
         frame_idx: int = 0,
         render_size: int = 512,
+        test_yaw_deg: float = 0.0,
     ) -> dict[str, Any]:
         profile = validate_and_normalize_profile(profile_raw)
         char_model = profile["character_model"]
         model_id, model_path = self.resolve_model_path(char_model.get("model_id") or char_model["model_path"])
         size_clamped = max(256, min(1024, int(render_size)))
+        test_yaw = max(-180.0, min(180.0, float(test_yaw_deg or 0.0)))
         cache_key = None
         cache_path = self.previews_dir / "_builtin_standing_cache.json"
-        if model_id == "builtin_human_model" and not clip_id and (pose_id or "standing") == "standing" and size_clamped == 512:
+        if (
+            model_id == "builtin_human_model"
+            and not clip_id
+            and (pose_id or "standing") == "standing"
+            and size_clamped == 512
+            and abs(test_yaw) <= 1e-4
+        ):
             model_key = self._builtin_cache_key()
             inspection = self._read_cache(self.previews_dir / "_builtin_inspect_cache.json", model_key)
             if inspection is not None:
@@ -333,6 +344,8 @@ class RetargetStudioService:
             pose_frame = load_scene_motion_frame(self.outputs_dir, clip_id, actor_id=actor_id, frame_idx=frame_idx)
         else:
             pose_frame = get_builtin_pose_frame(pose_id or "standing")
+        if abs(test_yaw) > 1e-4:
+            pose_frame = rotate_pose_frame_yaw(pose_frame, test_yaw)
 
         session_id = f"pv_{uuid.uuid4().hex[:12]}"
         session_dir = self.previews_dir / session_id

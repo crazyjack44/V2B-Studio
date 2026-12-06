@@ -78,7 +78,7 @@ def _health_payload() -> dict[str, Any]:
     active = api_server.JOB_MANAGER.active()
     return {
         "status": "ok",
-        "version": "2.2.0",
+        "version": "2.3.0",
         "gpu_profile": (
             f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)"
             if gpu["available"]
@@ -135,7 +135,7 @@ def _compact_manifest_summary(job_id: str, manifest: dict[str, Any]) -> dict[str
     return summary
 
 
-def create_mcp_server(name: str = "v2b-studio") -> MCPServer:
+def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True) -> MCPServer:
     """Create and configure the V2B Studio MCP server instance."""
     instructions = (
         "V2B Studio converts monocular videos (single-shot or multi-shot) into editable "
@@ -151,7 +151,7 @@ def create_mcp_server(name: str = "v2b-studio") -> MCPServer:
             title="V2B Studio MCP Server",
             description="Video-to-Blender 3D character animation, camera recovery & Retarget Studio",
             instructions=instructions,
-            version="2.2.0",
+            version="2.3.0",
         )
     else:  # pragma: no cover
         mcp = MCPServer(name=name, instructions=instructions)
@@ -159,6 +159,16 @@ def create_mcp_server(name: str = "v2b-studio") -> MCPServer:
     # ------------------------------------------------------------------
     # 1. Health, Storage & Preflight Tools
     # ------------------------------------------------------------------
+
+    @mcp.tool(name="v2b_blender_live_status", description="Check the local Blender Live Link listener.")
+    def v2b_blender_live_status(port: int = 9876) -> dict[str, Any]:
+        return _api().probe_live_blender(port)
+
+    @mcp.tool(name="v2b_sync_to_live_blender", description="Sync an exported V2B job into the running Blender instance.")
+    def v2b_sync_to_live_blender(job_id: str, port: int = 9876, mode: str = "replace_v2b") -> dict[str, Any]:
+        if not allow_live_sync:
+            raise ValueError("Blender 工程同步仅限本地 stdio 或回环地址 MCP 服务。")
+        return _api().sync_live_job(job_id, port, mode)
 
     @mcp.tool(
         name="v2b_health",
@@ -774,7 +784,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.data_dir:
         os.environ["V2B_DATA_DIR"] = str(Path(args.data_dir).expanduser().resolve())
 
-    server = create_mcp_server()
+    local_transport = args.transport == "stdio" or args.host.lower() in {"127.0.0.1", "localhost", "::1"}
+    server = create_mcp_server(allow_live_sync=local_transport)
     if args.transport == "stdio":
         server.run(transport="stdio")
     elif _MCP_V2:

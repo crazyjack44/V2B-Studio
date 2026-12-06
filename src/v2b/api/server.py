@@ -35,6 +35,8 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from ..core.base_stage import JobCancelledError
 from ..core.contracts import HardwareProfileContract
 from ..core.pipeline_orchestrator import PipelineOrchestrator, _find_blender_executable, can_rebake_manifest
+from ..modules.actor_picker import ActorDetectorUnavailable, detect_people_in_video_frame, normalize_selected_actors
+from ..modules.blender_live_link import install_live_link_addon, probe_live_blender, push_blend_to_live_blender
 from ..modules.background_camera import normalize_camera_mode
 from ..modules.retarget_profile import default_rigify_profile
 from ..modules.retarget_studio_service import MAX_MODEL_UPLOAD_BYTES, RetargetStudioService
@@ -50,6 +52,7 @@ from ..modules.weights_downloader import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = Path(os.environ["V2B_DATA_DIR"]).resolve() if os.environ.get("V2B_DATA_DIR", "").strip() else REPO_ROOT
+LIVE_ADDON = REPO_ROOT / "blender_scripts/v2b_live_link_addon.py"
 WEB_UI_DIR = REPO_ROOT / "web_ui"
 UPLOADS_DIR = DATA_DIR / "uploads"
 OUTPUTS_DIR = DATA_DIR / "outputs"
@@ -537,6 +540,13 @@ def _job_dir(job_id: str) -> Path:
     return _safe_child(OUTPUTS_DIR, job_id)
 
 
+def sync_live_job(job_id, port=9876, mode="replace_v2b"):
+    if not isinstance(job_id, str):
+        raise ValueError("无效的任务 ID。")
+    path = _safe_child(_job_dir(job_id), "master_integrated.blend")
+    return push_blend_to_live_blender(path, job_id=job_id, port=port, mode=mode)
+
+
 def _load_job_manifest(job_id: str) -> dict:
     output_dir = _job_dir(job_id)
     manifest = _read_json_file(_safe_child(output_dir, "pipeline_manifest.json"))
@@ -738,6 +748,7 @@ def execute_video_to_blender_job(
     use_sample: bool = False,
     uploaded_video: Path | None = None,
     person_prompts: tuple[str, ...] = (),
+    selected_actors: list[dict] | None = None,
     profile_id: str | None = None,
     auto_gravity_align: bool = True,
     keyframe_step: int = 15,
@@ -790,6 +801,7 @@ def execute_video_to_blender_job(
             progress_callback=progress_callback,
             prediction_dir=predictions,
             infer_video=uploaded_video is not None,
+            **({"selected_actors": selected_actors} if selected_actors else {}),
             person_prompts=person_prompts,
             character_template=template_path,
             retarget_profile=profile_path,
@@ -874,7 +886,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", ", ".join([
             "Content-Type", "Range", "X-V2B-Filename", "X-V2B-Video-Session-Id",
-            "X-V2B-Person-Prompts", "X-V2B-Retarget-Profile", "X-V2B-Auto-Gravity-Align",
+            "X-V2B-Selected-Actors", "X-V2B-Person-Prompts", "X-V2B-Retarget-Profile", "X-V2B-Auto-Gravity-Align",
             "X-V2B-Keyframe-Step", "X-V2B-Ignore-Shot-Cut", "X-V2B-Solver-Mode", "X-V2B-Camera-Mode",
         ]))
         self.end_headers()
@@ -893,6 +905,18 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             pass
         self._send_error(403, "该接口仅接受本地客户端请求。")
+        return False
+
+    def _allow_loopback_client(self) -> bool:
+        if not self._allow_local_origin():
+            return False
+        try:
+            host = urlparse("//" + self.headers.get("Host", "")).hostname
+            if host in ("localhost", "127.0.0.1", "::1") and ipaddress.ip_address(self.client_address[0]).is_loopback:
+                return True
+        except ValueError:
+            pass
+        self._send_error(403, "该接口仅接受回环地址请求。")
         return False
 
     def do_DELETE(self) -> None:  # noqa: N802
@@ -999,6 +1023,23 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 self.wfile.write(data)
                 return
 
+        if path == "/api/blender/live/addon.py":
+            data = LIVE_ADDON.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/x-python; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="v2b_live_link_addon.py"')
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path == "/api/blender/live/status":
+            try:
+                self._send_json(200, probe_live_blender(parse_qs(parsed.query).get("port", [9876])[0]))
+            except ValueError as exc:
+                self._send_error(400, exc)
+            return
+
         if path == "/api/health":
             blender_exe = _find_blender_executable()
             gpu = _detect_gpu_profile()
@@ -1007,7 +1048,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "ok",
-                    "version": "2.2.0",
+                    "version": "2.3.0",
                     "gpu_profile": f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)" if gpu["available"]
                     else "CPU / 未检测到 CUDA GPU",
                     "gpu_info": gpu,
@@ -1259,6 +1300,8 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
         self._send_json(200, payload)
 
     def _process_upload(self, *, async_mode: bool = False) -> None:
+        if not self._allow_loopback_client():
+            return
         try:
             options = {
                 "person_prompts": parse_person_prompts(self.headers.get("X-V2B-Person-Prompts")),
@@ -1268,6 +1311,9 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 "camera_mode": parse_camera_mode(self.headers.get("X-V2B-Camera-Mode"), default="auto"),
                 "profile_id": (self.headers.get("X-V2B-Retarget-Profile") or "").strip() or None,
             }
+            actor_header = self.headers.get("X-V2B-Selected-Actors")
+            if actor_header:
+                options["selected_actors"] = normalize_selected_actors(json.loads(unquote(actor_header)))
             ignore_shot_cut = parse_bool_flag(self.headers.get("X-V2B-Ignore-Shot-Cut"), default=False)
         except ValueError as exc:
             self._send_error(400, exc)
@@ -1420,6 +1466,8 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, self._cut_payload(report))
 
     def _process_run_shots(self) -> None:
+        if not self._allow_loopback_client():
+            return
         req = self._read_json_body()
         session_id = str(req.get("video_session_id") or "").strip()
         try:
@@ -1534,6 +1582,41 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        detect = re.fullmatch(r"/api/video/session/([^/]+)/detect-people", parsed.path)
+        if detect or parsed.path in ("/api/blender/live/install-addon", "/api/blender/live/sync"):
+            if not self._allow_loopback_client():
+                return
+            try:
+                req = self._read_json_body()
+                if detect:
+                    session = detect.group(1)
+                    if not SESSION_ID_RE.fullmatch(session):
+                        raise FileNotFoundError("视频会话不存在。")
+                    with _video_session(session) as (video, meta):
+                        count = int((meta.get("meta") or {}).get("frame_count") or 0)
+                        frame = req.get("frame_index", 0)
+                        if type(frame) is not int or count <= 0:
+                            raise ValueError("无效的视频帧号或会话元数据。")
+                        result = detect_people_in_video_frame(video, max(0, min(frame, count - 1)),
+                                                              cache_dir=_safe_child(UPLOADS_DIR, session))
+                elif parsed.path.endswith("/sync"):
+                    if "blend_path" in req:
+                        raise ValueError("同步接口仅接受任务 ID。")
+                    result = sync_live_job(req.get("job_id"), req.get("port", 9876), req.get("mode", "replace_v2b"))
+                else:
+                    result = install_live_link_addon(LIVE_ADDON)
+            except FileNotFoundError as exc:
+                self._send_error(404, exc)
+            except (ValueError, TypeError) as exc:
+                self._send_error(400, exc)
+            except ActorDetectorUnavailable as exc:
+                self._send_error(503, exc)
+            except (RuntimeError, OSError) as exc:
+                self._send_error(502, exc)
+            else:
+                self._send_json(200, result)
+            return
+
         if parsed.path == "/api/retarget/models/upload":
             self._process_model_upload()
             return
@@ -1568,6 +1651,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                         actor_id=(str(req["actor_id"]).strip() or None) if req.get("actor_id") else None,
                         frame_idx=int(req.get("frame_idx", 0)),
                         render_size=int(req.get("render_size", 512)),
+                        test_yaw_deg=float(req.get("test_yaw_deg", 0.0)),
                     )
             except (ValueError, FileNotFoundError) as exc:
                 self._send_error(400, exc)
@@ -1656,7 +1740,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/jobs/upload":
             self._process_upload(async_mode=True)
             return
-        if parsed.path == "/api/jobs/run":
+        if parsed.path in ("/api/jobs/run", "/api/jobs/sample"):
             req = self._read_json_body()
             try:
                 auto_gravity_align = parse_bool_flag(req.get("auto_gravity_align"), default=True)
@@ -1671,7 +1755,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
             job_id = f"job_{uuid.uuid4().hex[:12]}"
             video_name = str(req.get("video_name") or "input_capture.mp4")
             capture_mode = str(req.get("capture_mode", "single"))
-            use_sample = req.get("source") == "sample"
+            use_sample = parsed.path == "/api/jobs/sample" or req.get("source") == "sample"
             profile_id = (str(req["profile_id"]).strip() or None) if req.get("profile_id") else None
             snapshot = JOB_MANAGER.submit(
                 job_id,

@@ -12,6 +12,7 @@ import shutil
 import subprocess
 from typing import Any
 
+from .actor_picker import normalize_selected_actors
 from .background_camera import normalize_camera_mode
 from .video_validator import MIN_VIDEO_FRAMES
 
@@ -29,6 +30,7 @@ class ShotSpec:
     camera_mode: str | None = None
     auto_gravity_align: bool | None = None
     person_prompts: tuple[str, ...] | None = None
+    selected_actors: list[dict[str, Any]] | None = None
 
     @property
     def frame_count(self) -> int:
@@ -36,6 +38,7 @@ class ShotSpec:
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "selected_actors": normalize_selected_actors(self.selected_actors),
             "shot_id": self.shot_id,
             "name": self.name,
             "start_frame": self.start_frame,
@@ -146,6 +149,7 @@ def parse_shot_plan(
                 camera_mode=cam_override,
                 auto_gravity_align=grav_override,
                 person_prompts=prompts_override,
+                selected_actors=normalize_selected_actors(item.get("selected_actors")),
             )
         )
 

@@ -43,7 +43,7 @@ def _terminate_process_tree(proc: subprocess.Popen) -> None:
             pass
 
 
-def _prompthmr_command(video: Path, work: Path, *, keyframe_step: int = 1):
+def _prompthmr_runtime(required: str):
     configured_root = os.getenv("V2B_PROMPTHMR_IMAGE_ROOT") or os.getenv("V2B_PROMPTHMR_ROOT")
     configured_python = os.getenv("V2B_PROMPTHMR_IMAGE_PYTHON") or os.getenv("V2B_PROMPTHMR_PYTHON")
     data_dir = Path(os.environ["V2B_DATA_DIR"]).resolve() if os.environ.get("V2B_DATA_DIR", "").strip() else ROOT
@@ -51,17 +51,21 @@ def _prompthmr_command(video: Path, work: Path, *, keyframe_step: int = 1):
     data_models = sorted(data_dir.glob("prompthmr-repair-*")) + [data_dir / "weights" / "PromptHMR"]
     default_cwd = ROOT / "weights" / "PromptHMR"
     for cand in [*local_models, *data_models]:
-        if (cand / "data/pretrain/phmr/checkpoint.ckpt").is_file():
+        if (cand / required).is_file():
             default_cwd = cand
             break
     cwd = Path(configured_root).resolve() if configured_root else default_cwd
-    required = "data/pretrain/phmr/checkpoint.ckpt"
     if not (cwd / required).is_file():
         raise RuntimeError(f"PromptHMR runtime missing {required}; set V2B_PROMPTHMR_IMAGE_ROOT")
     conda_root = Path(os.environ.get("CONDA_EXE", sys.executable)).resolve()
     base = conda_root.parent.parent if conda_root.parent.name.lower() in {"scripts", "bin"} else conda_root.parent
     candidate = base / "envs" / "prompthmr" / ("python.exe" if os.name == "nt" else "bin/python")
     python = configured_python or (str(candidate) if candidate.is_file() else sys.executable)
+    return python, cwd
+
+
+def _prompthmr_command(video: Path, work: Path, *, keyframe_step: int = 1):
+    python, cwd = _prompthmr_runtime("data/pretrain/phmr/checkpoint.ckpt")
     command = [python, "-u", str(WORKER), str(video.resolve()), str(work), "--keyframe-step", str(max(1, int(keyframe_step)))]
     return command, cwd
 
@@ -71,6 +75,7 @@ def run_video_inference(
     output: Path,
     on_export,
     *,
+    selected_actors: list[dict] | None = None,
     person_prompts: tuple[str, ...] = (),
     auto_gravity_align: bool = True,
     keyframe_step: int = 1,
@@ -92,6 +97,9 @@ def run_video_inference(
     t_phmr_start = time.perf_counter()
     with TemporaryDirectory(prefix=".inference-", dir=output) as temp:
         work = Path(temp).resolve()
+        if selected_actors:
+            from .actor_picker import normalize_selected_actors
+            (work / "selected_actors.json").write_text(json.dumps(normalize_selected_actors(selected_actors)), encoding="utf-8")
         if person_prompts:
             (work / "person_prompts.json").write_text(json.dumps(person_prompts, ensure_ascii=False), encoding="utf-8")
         command, cwd = _prompthmr_command(video, work, keyframe_step=keyframe_step)

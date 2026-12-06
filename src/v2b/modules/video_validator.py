@@ -322,6 +322,13 @@ def classify_pipeline_error(exc_or_msg: Exception | str) -> dict[str, Any]:
     raw = str(exc_or_msg).strip() or "未知错误"
     low = raw.lower()
 
+    if "SELECTED_ACTOR_NOT_TRACKED" in raw:
+        return dict(error_code="SELECTED_ACTOR_NOT_TRACKED", error_title="点选主角未能持续追踪",
+                    error=raw, suggestions=["选择人物清晰且无遮挡的参考帧，或缩短切片后重新点选。"], raw_detail=raw)
+    if getattr(exc_or_msg, "error_code", None) == "ACTOR_DETECTOR_UNAVAILABLE":
+        return dict(error_code="ACTOR_DETECTOR_UNAVAILABLE", error_title="人物检测器未就绪",
+                    error=raw, suggestions=["可清除筛选并继续全员自动追踪。"], raw_detail=raw)
+
     if "non-single-shot" in low or "非同一镜头" in raw or "切镜" in raw:
         return {
             "error_code": "MULTI_SHOT_DETECTED",

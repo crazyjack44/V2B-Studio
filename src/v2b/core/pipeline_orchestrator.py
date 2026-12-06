@@ -406,6 +406,7 @@ class PipelineOrchestrator:
         *,
         prediction_dir: str | Path | None = None,
         infer_video: bool = False,
+        selected_actors: list[dict] | None = None,
         person_prompts: tuple[str, ...] = (),
         character_template: str | Path | None = None,
         retarget_profile: str | Path | None = None,
@@ -474,6 +475,7 @@ class PipelineOrchestrator:
                 video_meta, camera_track, char_pose = run_video_inference(
                     Path(video_path), out_path, lambda: notify("阶段 2/3 · 准备背景运镜求解与轨迹对齐…", 52),
                     person_prompts=person_prompts,
+                    **({"selected_actors": selected_actors} if selected_actors else {}),
                     auto_gravity_align=gravity_align,
                     keyframe_step=step,
                     camera_mode=norm_cam_mode,
@@ -602,6 +604,7 @@ class PipelineOrchestrator:
         output_dir: str | Path,
         progress_callback: Callable[[str, int, float], None] | None = None,
         *,
+        selected_actors: list[dict] | None = None,
         person_prompts: tuple[str, ...] = (),
         character_template: str | Path | None = None,
         retarget_profile: str | Path | None = None,
@@ -666,6 +669,17 @@ class PipelineOrchestrator:
         if cancel_event is not None and cancel_event.is_set():
             raise JobCancelledError("任务已被用户取消。")
 
+        from ..modules.actor_picker import normalize_selected_actors
+
+        def local_selection(spec, start, end):
+            actors = normalize_selected_actors(spec.selected_actors or selected_actors)
+            if not actors:
+                return {}
+            return {"selected_actors": [
+                {**actor, "reference_frame": max(0, min(end - start, actor["reference_frame"] - start))}
+                for actor in actors
+            ]}
+
         # 100% single-shot backward-compatible fast path when only 1 shot is active (and no custom runner injection)
         if len(specs) == 1 and shot_runner is None:
             only = specs[0]
@@ -699,6 +713,7 @@ class PipelineOrchestrator:
                     progress_callback=progress_callback,
                     infer_video=True,
                     person_prompts=eff_prompts,
+                    **local_selection(only, eff_start, eff_end),
                     character_template=character_template,
                     retarget_profile=retarget_profile,
                     auto_gravity_align=eff_grav,
@@ -814,6 +829,7 @@ class PipelineOrchestrator:
                         shot_dir,
                         lambda: _shot_prog("准备背景运镜求解…", 52),
                         person_prompts=eff_prompts,
+                        **local_selection(spec, eff_start_frame, eff_end_frame),
                         auto_gravity_align=eff_grav,
                         keyframe_step=step,
                         camera_mode=eff_cam,
@@ -877,7 +893,7 @@ class PipelineOrchestrator:
                 })
 
             if not succeeded_shots:
-                reasons = "; ".join(f"{f['shot_name']}: {f['error_title']}" for f in failed_shots)
+                reasons = "; ".join(f"{f['shot_name']}: {f['error']}" for f in failed_shots)
                 raise ValueError(f"全部 {total_shots} 个镜头均处理失败，无法生成拼接工程（{reasons}）。")
 
             if cancel_event is not None and cancel_event.is_set():
