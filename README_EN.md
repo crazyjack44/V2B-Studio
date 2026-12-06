@@ -26,12 +26,13 @@
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
+[![License](https://img.shields.io/badge/License-Non--Commercial-DC2626?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
 [![Promo Video](https://img.shields.io/badge/Promo%20Video-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements)
+[Promo Video](#-promo-video) · [Download](#-download) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license)
 
 </div>
 
@@ -186,3 +187,11 @@ python -m v2b.modules.weights_downloader --dest weights/PromptHMR
 | **SMPL Body Model** (`SMPL_NEUTRAL.pkl`) | `data/body_models/smpl/` | [SMPL Official Site](https://smpl.is.tue.mpg.de/) (free registration required) |
 
 ---
+
+## 📄 License
+
+This project is released under a **[Non-Commercial Software License](LICENSE)**:
+
+- **Permitted Use**: Free to use, modify, and redistribute strictly for **Non-Commercial Use** (personal learning, non-monetized evaluation, and academic or scientific research), provided that the `LICENSE` file and copyright notices remain intact and derivative works retain the same non-commercial restriction.
+- **Commercial Use Prohibited**: Any direct or indirect **Commercial Use** (including commercial sales, commercial film/TV/game/advertising production, client delivery, or hosted SaaS/cloud/API services) is strictly prohibited without prior written authorization from the copyright holder.
+- **Third-Party Components**: External weights and dependencies (PromptHMR, SMPL-X, SMPL, Ultralytics YOLOv8, PyCOLMAP, Blender) are governed by their own respective upstream licenses.

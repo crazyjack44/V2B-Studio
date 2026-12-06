@@ -1,0 +1,85 @@
+V2B-ClayEngine / V2B Studio Non-Commercial License
+
+Copyright (c) 2026 V2B-ClayEngine / V2B Studio Contributors (crazyjack44)
+All rights reserved.
+
+================================================================================
+NON-COMMERCIAL SOFTWARE LICENSE (非商用开源许可协议)
+================================================================================
+
+1. Definitions
+   - "Software" means the V2B-ClayEngine / V2B Studio source code, scripts,
+     Blender add-ons, desktop application packages, documentation, and
+     accompanying templates distributed in this repository.
+   - "Licensor" means the copyright holder(s) of the Software.
+   - "Non-Commercial Use" means personal learning, personal non-monetized
+     creative exploration, evaluation, and academic or scientific research
+     not intended for or directed toward commercial advantage or monetary
+     compensation.
+   - "Commercial Use" means any use directly or indirectly intended for
+     commercial advantage, revenue generation, or business operations,
+     including without limitation: selling or sublicensing the Software or
+     derivative works; offering hosted, SaaS, cloud, or API services powered
+     by the Software; integrating the Software into commercial software,
+     hardware, or production pipelines; or using the Software for commercial
+     film, television, advertising, game, livestreaming, or client delivery
+     production.
+
+2. Grant of Non-Commercial License
+   Subject to the terms and conditions of this License, the Licensor hereby
+   grants you a worldwide, royalty-free, non-exclusive, non-transferable,
+   revocable license solely for Non-Commercial Use to:
+   (a) use, run, and copy the Software;
+   (b) modify the Software and create derivative works; and
+   (c) redistribute the Software or your derivative works for Non-Commercial
+       Use only, provided that:
+       (i)   you retain this LICENSE file and all original copyright,
+             attribution, and disclaimer notices intact;
+       (ii)  you clearly indicate any modifications made to the Software; and
+       (iii) any redistributed derivative works remain subject to this same
+             Non-Commercial restriction.
+
+3. Strict Prohibition of Commercial Use (禁止商业使用)
+   Commercial Use of the Software, in whole or in part, in source or binary
+   form, is STRICTLY PROHIBITED without obtaining a separate prior written
+   commercial license from the Licensor.
+
+   To inquire about commercial licensing, please contact the Licensor.
+
+4. Third-Party Components and Model Weights
+   The Software integrates or interoperates with third-party software,
+   libraries, 3D body models, and pretrained neural network weights, each of
+   which is governed by its own respective license terms and is NOT
+   sublicensed under this License, including without limitation:
+   - PromptHMR (non-commercial research license; see upstream LICENSE)
+   - SMPL / SMPL-X Body Models (Max Planck Institute non-commercial research
+     license; requires separate registration and agreement)
+   - Ultralytics YOLOv8 (AGPL-3.0 / commercial license required for closed
+     commercial use)
+   - PyCOLMAP (BSD-3-Clause)
+   - Blender (GNU GPL-3.0)
+
+   You are solely responsible for complying with all applicable third-party
+   licenses when downloading, installing, or using third-party components.
+
+5. Termination
+   Any breach of the terms of this License (including any unauthorized
+   Commercial Use) automatically terminates your rights under this License.
+
+6. Disclaimer of Warranty & Limitation of Liability
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+   THE LICENSOR OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+   OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE,
+   ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+   OTHER DEALINGS IN THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+中文摘要说明（以英文条款为准）：
+本软件仅授权用于个人学习、非盈利评测及学术研究等非商业用途。允许在保留本
+许可协议及版权声明的前提下免费使用、修改和非商业分发。未经版权方事先书面
+授权，严禁将本软件（含源码、安装包、插件及衍生作品）用于任何商业用途，包括
+但不限于商业销售、商业影视/游戏/广告生产、对外提供收费云服务或 API 接入等。
+PromptHMR、SMPL-X、SMPL、YOLOv8 等第三方模型与依赖均适用各自上游许可协议。
+--------------------------------------------------------------------------------

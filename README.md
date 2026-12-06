@@ -26,12 +26,13 @@
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
+[![License](https://img.shields.io/badge/License-Non--Commercial-DC2626?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
 [![Promo Video](https://img.shields.io/badge/%E5%AE%A3%E4%BC%A0%E7%89%87-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
 
 <br />
 
-[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求)
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议)
 
 </div>
 
@@ -184,3 +185,12 @@ python -m v2b.modules.weights_downloader --dest weights/PromptHMR
 | **SMPL-X 人体模型**（`SMPLX_NEUTRAL.npz`） | `data/body_models/smplx/` | [SMPL-X 官网](https://smpl-x.is.tue.mpg.de/)（需免费注册登录） |
 | **SMPL 人体模型**（`SMPL_NEUTRAL.pkl`） | `data/body_models/smpl/` | [SMPL 官网](https://smpl.is.tue.mpg.de/)（需免费注册登录） |
 
+---
+
+## 📄 许可协议
+
+本项目采用 **[非商用许可协议 (Non-Commercial Software License)](LICENSE)** 发布：
+
+- **允许用途**：个人学习、非盈利创作测试、评测及学术/科研研究，允许在保留 `LICENSE` 及原始版权声明的前提下修改和非商业分发。
+- **禁止商用**：未经版权方事先书面授权，**严禁**将本软件（包括源码、安装包、脚本及衍生作品）用于任何直接或间接商业用途（如商业销售、商业影视/游戏/广告项目交付、商业 SaaS/云服务或 API 接入等）。
+- **第三方声明**：PromptHMR、SMPL-X、SMPL、YOLOv8、PyCOLMAP、Blender 等外部模型权重与依赖组件均适用其各自上游许可协议，使用前请自行遵守。
