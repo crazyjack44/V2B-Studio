@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4">
+<a href="https://www.bilibili.com/video/BV1p2k1zoED4/">
   <img src="assets/hero_banner.png" alt="V2B Studio Hero Banner" width="100%" />
 </a>
 
@@ -28,7 +28,7 @@
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial-DC2626?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
-[![Promo Video](https://img.shields.io/badge/Promo%20Video-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
+[![Bilibili Promo](https://img.shields.io/badge/Promo%20Video-Bilibili-FB7299?style=flat-square&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1p2k1zoED4/)
 
 <br />
 
@@ -42,15 +42,15 @@
 
 <div align="center">
 
-<a href="https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4">
+<a href="https://www.bilibili.com/video/BV1p2k1zoED4/">
   <img src="assets/promo_preview.gif" alt="V2B Studio Promo Preview" width="88%" />
 </a>
 
 <br />
 
-> **Click the animated preview above or the button below to watch / download the full 1080p 60fps HD promo video (56s with full stereo soundtrack & SFX)**
+> **Click the animated preview above or the button below to watch the full HD promo video on Bilibili (with soundtrack & real footage demo)**
 
-[![Watch Full HD Promo](https://img.shields.io/badge/%E2%96%B6%20Watch%20%2F%20Download%20Full%20HD%20Promo%20Video%20(V2B__Studio__Promo.mp4)-0052FF?style=for-the-badge)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
+[![Watch on Bilibili](https://img.shields.io/badge/%E2%96%B6%20Watch%20Full%20HD%20Promo%20Video%20on%20Bilibili-FB7299?style=for-the-badge&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1p2k1zoED4/)
 
 </div>
 
@@ -64,7 +64,7 @@ Pre-built Windows x64 desktop packages are published directly in **[Releases (v2
 | --- | --- | --- |
 | [**`V2B-Studio-Setup-2.3.1.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-Setup-2.3.1.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
 | [**`V2B-Studio-2.3.1-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-2.3.1-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
-| [**`V2B_Studio_Promo.mp4`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4) | HD Promo Video | Full 1920×1080 @ 60fps showcase video with audio |
+| [**Bilibili Promo (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | Online Promo Video | Watch the full HD showcase on Bilibili ([Direct MP4 Download](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)) |
 
 ---
 

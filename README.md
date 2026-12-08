@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4">
+<a href="https://www.bilibili.com/video/BV1p2k1zoED4/">
   <img src="assets/hero_banner.png" alt="V2B Studio Hero Banner" width="100%" />
 </a>
 
@@ -28,7 +28,7 @@
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
 [![License](https://img.shields.io/badge/License-Non--Commercial-DC2626?style=flat-square)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/crazyjack44/V2B-Studio?style=flat-square&color=1D6FFF)](https://github.com/crazyjack44/V2B-Studio/stargazers)
-[![Promo Video](https://img.shields.io/badge/%E5%AE%A3%E4%BC%A0%E7%89%87-1080p%2060fps-059669?style=flat-square&logo=youtube)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
+[![Bilibili 宣传片](https://img.shields.io/badge/%E5%AE%A3%E4%BC%A0%E7%89%87-Bilibili-FB7299?style=flat-square&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1p2k1zoED4/)
 
 <br />
 
@@ -42,15 +42,15 @@
 
 <div align="center">
 
-<a href="https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4">
+<a href="https://www.bilibili.com/video/BV1p2k1zoED4/">
   <img src="assets/promo_preview.gif" alt="V2B Studio Promo Preview" width="88%" />
 </a>
 
 <br />
 
-> **点击上方动图或下方按钮观看 / 下载完整 1080p 60fps 高清宣传片（56 秒 · 含原声配乐与音效）**
+> **点击上方动图或下方按钮前往哔哩哔哩（Bilibili）观看完整高清宣传片（含原声配乐与功能实机演示）**
 
-[![Watch Full HD Promo](https://img.shields.io/badge/%E2%96%B6%20%E8%A7%82%E7%9C%8B%20%2F%20%E4%B8%8B%E8%BD%BD%E5%AE%8C%E6%95%B4%E9%AB%98%E6%B8%85%E5%AE%A3%E4%BC%A0%E7%89%87%20(V2B__Studio__Promo.mp4)-0052FF?style=for-the-badge)](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)
+[![Watch on Bilibili](https://img.shields.io/badge/%E2%96%B6%20%E5%89%8D%E5%BE%80%20Bilibili%20%E8%A7%82%E7%9C%8B%E5%AE%8C%E6%95%B4%E9%AB%98%E6%B8%85%E5%AE%A3%E4%BC%A0%E7%89%87-FB7299?style=for-the-badge&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1p2k1zoED4/)
 
 </div>
 
@@ -64,7 +64,7 @@
 | --- | --- | --- |
 | [**`V2B-Studio-Setup-2.3.1.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-Setup-2.3.1.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录并自动创建快捷方式 |
 | [**`V2B-Studio-2.3.1-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-2.3.1-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
-| [**`V2B_Studio_Promo.mp4`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4) | 高清宣传片 | 1920×1080 @ 60fps 完整演示宣传片（含音轨） |
+| [**Bilibili 宣传片 (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | 在线宣传片 | 前往 B 站在线观看完整演示视频（另提供 [MP4 原片下载](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)） |
 
 ---
 
