@@ -32,7 +32,7 @@
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.1](#-whats-new-in-v231) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license)
+[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.1](#-whats-new-in-v231) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
 
 </div>
 
@@ -209,3 +209,17 @@ This project is released under a **[Non-Commercial Software License](LICENSE)**:
 - **Permitted Use**: Free to use, modify, and redistribute strictly for **Non-Commercial Use** (personal learning, non-monetized evaluation, and academic or scientific research), provided that the `LICENSE` file and copyright notices remain intact and derivative works retain the same non-commercial restriction.
 - **Commercial Use Prohibited**: Any direct or indirect **Commercial Use** (including commercial sales, commercial film/TV/game/advertising production, client delivery, or hosted SaaS/cloud/API services) is strictly prohibited without prior written authorization from the copyright holder.
 - **Third-Party Components**: External weights and dependencies (PromptHMR, SMPL-X, SMPL, Ultralytics YOLOv8, PyCOLMAP, Blender) are governed by their own respective upstream licenses.
+
+---
+
+## ☕ Support the Project
+
+<div align="center">
+
+**If you find V2B Studio helpful, buy me a coffee ☕**
+
+<br />
+
+<img src="assets/wechat_sponsor.jpg" alt="WeChat Reward QR Code" width="260" />
+
+</div>
