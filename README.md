@@ -21,8 +21,8 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v2.3.0-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.0)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.0)
+[![Release](https://img.shields.io/badge/Release-v2.3.1-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.1)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.1)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
@@ -32,7 +32,7 @@
 
 <br />
 
-[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [v2.3.0 更新亮点](#-v230-更新亮点) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议)
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [v2.3.1 更新亮点](#-v231-更新亮点) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议)
 
 </div>
 
@@ -58,17 +58,20 @@
 
 ## 📦 下载安装
 
-本仓库在 **[Releases (v2.3.0)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.0)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用（默认将下载的权重、环境与工程数据存放在程序同级 `data/` 目录）：
+本仓库在 **[Releases (v2.3.1)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.1)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用（默认将下载的权重、环境与工程数据存放在程序同级 `data/` 目录）：
 
 | 发布文件 | 类型 | 说明 |
 | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.3.0.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.0/V2B-Studio-Setup-2.3.0.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录并自动创建快捷方式 |
-| [**`V2B-Studio-2.3.0-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.0/V2B-Studio-2.3.0-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
+| [**`V2B-Studio-Setup-2.3.1.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-Setup-2.3.1.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录并自动创建快捷方式 |
+| [**`V2B-Studio-2.3.1-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-2.3.1-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
 | [**`V2B_Studio_Promo.mp4`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4) | 高清宣传片 | 1920×1080 @ 60fps 完整演示宣传片（含音轨） |
 
 ---
 
-## 🆕 v2.3.0 更新亮点
+## 🆕 v2.3.1 更新亮点
+
+- **🦵 纯 IK 骨架原生直接驱动修复（v2.3.1）**：骨架解析自动识别 Blender 内部 `IK` 约束、末端控制骨与极向量骨，区分「直接 IK（纯 IK）」与「FK→IK 吸附」双模式；纯 IK 模型不再依赖独立 FK 链或 IK/FK 切换开关即可直接由 SMPL-X 关节位置与朝向驱动四肢 IK 控制骨与膝/肘极向量，步骤 1 同步新增驱动方式选择、纯 IK 识别提示与四肢方向对齐误差检测。
+- **🔄 应用内一键检查更新（v2.3.1）**：顶栏内置轻量在线更新检测与弹窗摘要，支持一键下载并无损保留 `data/` 目录（模型权重、运行环境与历史工程）自动完成覆盖升级。
 
 - **🎯 画面点选主角 / 一键去路人**：步骤 2 支持轻量 CPU 单帧人物检测（0 MB 显存占用），鼠标点击画布人物框即可切换「选中主角 / 排除路人」并绑定单人提示词；后端仅对点选主角进行 PromptHMR 3D 推理，彻底过滤背景路人并节省计算耗时。
 - **⚡ Blender Live Link 无损热同步**：内置官方零依赖 Blender 插件（支持在应用内一键安装启用），支持一键将最新导出或秒级 Re-bake 结果热替换到正在运行的 Blender 场景中，完整保留用户自建的灯光、场景与材质（同步支持单镜头与多镜头，并开放 MCP 工具调用）。

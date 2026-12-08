@@ -1048,7 +1048,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "ok",
-                    "version": "2.3.0",
+                    "version": "2.3.1",
                     "gpu_profile": f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)" if gpu["available"]
                     else "CPU / 未检测到 CUDA GPU",
                     "gpu_info": gpu,

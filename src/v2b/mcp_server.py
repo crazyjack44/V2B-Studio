@@ -78,7 +78,7 @@ def _health_payload() -> dict[str, Any]:
     active = api_server.JOB_MANAGER.active()
     return {
         "status": "ok",
-        "version": "2.3.0",
+        "version": "2.3.1",
         "gpu_profile": (
             f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)"
             if gpu["available"]
@@ -151,7 +151,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
             title="V2B Studio MCP Server",
             description="Video-to-Blender 3D character animation, camera recovery & Retarget Studio",
             instructions=instructions,
-            version="2.3.0",
+            version="2.3.1",
         )
     else:  # pragma: no cover
         mcp = MCPServer(name=name, instructions=instructions)

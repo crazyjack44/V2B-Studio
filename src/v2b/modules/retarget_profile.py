@@ -561,9 +561,13 @@ RIGIFY_DEFAULT_IK_CHAINS: tuple[dict[str, Any], ...] = (
         "limb": "leg_l",
         "label": "左腿 (Leg L)",
         "enabled": True,
+        "ik_type": "fk_snap",
         "effector_bone": "foot_ik.L",
         "pole_bone": "thigh_ik_target.L",
         "toe_ik_bone": "toe_ik.L",
+        "chain_upper_bone": "",
+        "chain_lower_bone": "",
+        "drive_rotation": True,
         "fk_upper_bone": "thigh_fk.L",
         "fk_lower_bone": "shin_fk.L",
         "fk_end_bone": "foot_fk.L",
@@ -578,9 +582,13 @@ RIGIFY_DEFAULT_IK_CHAINS: tuple[dict[str, Any], ...] = (
         "limb": "leg_r",
         "label": "右腿 (Leg R)",
         "enabled": True,
+        "ik_type": "fk_snap",
         "effector_bone": "foot_ik.R",
         "pole_bone": "thigh_ik_target.R",
         "toe_ik_bone": "toe_ik.R",
+        "chain_upper_bone": "",
+        "chain_lower_bone": "",
+        "drive_rotation": True,
         "fk_upper_bone": "thigh_fk.R",
         "fk_lower_bone": "shin_fk.R",
         "fk_end_bone": "foot_fk.R",
@@ -595,9 +603,13 @@ RIGIFY_DEFAULT_IK_CHAINS: tuple[dict[str, Any], ...] = (
         "limb": "arm_l",
         "label": "左臂 (Arm L)",
         "enabled": True,
+        "ik_type": "fk_snap",
         "effector_bone": "hand_ik.L",
         "pole_bone": "upper_arm_ik_target.L",
         "toe_ik_bone": "",
+        "chain_upper_bone": "",
+        "chain_lower_bone": "",
+        "drive_rotation": True,
         "fk_upper_bone": "upper_arm_fk.L",
         "fk_lower_bone": "forearm_fk.L",
         "fk_end_bone": "hand_fk.L",
@@ -612,9 +624,13 @@ RIGIFY_DEFAULT_IK_CHAINS: tuple[dict[str, Any], ...] = (
         "limb": "arm_r",
         "label": "右臂 (Arm R)",
         "enabled": True,
+        "ik_type": "fk_snap",
         "effector_bone": "hand_ik.R",
         "pole_bone": "upper_arm_ik_target.R",
         "toe_ik_bone": "",
+        "chain_upper_bone": "",
+        "chain_lower_bone": "",
+        "drive_rotation": True,
         "fk_upper_bone": "upper_arm_fk.R",
         "fk_lower_bone": "forearm_fk.R",
         "fk_end_bone": "hand_fk.R",
@@ -630,24 +646,55 @@ RIGIFY_DEFAULT_IK_CHAINS: tuple[dict[str, Any], ...] = (
 VALID_SOLVER_MODES = ("fk", "ik_legs", "ik")
 
 
-def summarize_ik_capabilities(ik_chains: list[dict[str, Any]] | None) -> dict[str, Any]:
+def _infer_ik_chain_type(chain: dict[str, Any]) -> str:
+    explicit = str(chain.get("ik_type") or "").strip().lower()
+    if explicit in {"fk_snap", "direct_ik"}:
+        return explicit
+    has_switch = bool(str(chain.get("switch_bone") or "").strip())
+    has_fk_triple = all(
+        bool(str(chain.get(k) or "").strip())
+        for k in ("fk_upper_bone", "fk_lower_bone", "fk_end_bone")
+    )
+    return "fk_snap" if (has_switch or has_fk_triple) else "direct_ik"
+
+
+def summarize_ik_capabilities(
+    ik_chains: list[dict[str, Any]] | None,
+    ik_fk_switches: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Summarize which limbs have valid IK chains configured on a profile."""
     chains = ik_chains or []
     by_limb = {str(c.get("limb", "")): c for c in chains if isinstance(c, dict)}
+
     def _ready(limb: str) -> bool:
         c = by_limb.get(limb)
         return bool(c and c.get("enabled", True) and str(c.get("effector_bone") or "").strip())
 
     detected = [limb for limb in ("leg_l", "leg_r", "arm_l", "arm_r") if _ready(limb)]
+    pure_ik_chains = [
+        limb for limb in detected if _infer_ik_chain_type(by_limb[limb]) == "direct_ik"
+    ]
     has_leg_ik = _ready("leg_l") or _ready("leg_r")
     has_arm_ik = _ready("arm_l") or _ready("arm_r")
     supports_ik = bool(detected)
+    has_switches = bool(ik_fk_switches) or any(
+        bool(str(by_limb[limb].get("switch_bone") or "").strip()) for limb in detected
+    )
+    is_pure_ik = supports_ik and len(pure_ik_chains) == len(detected) and not has_switches
+    if not supports_ik:
+        rig_type = "fk_only"
+    elif is_pure_ik:
+        rig_type = "ik_only"
+    else:
+        rig_type = "ik_fk"
     return {
-        "rig_type": "ik_fk" if supports_ik else "fk_only",
+        "rig_type": rig_type,
         "supports_ik": supports_ik,
+        "is_pure_ik": is_pure_ik,
         "has_leg_ik": has_leg_ik,
         "has_arm_ik": has_arm_ik,
         "detected_chains": detected,
+        "pure_ik_chains": pure_ik_chains,
     }
 
 
@@ -1037,6 +1084,144 @@ def build_auto_profile_from_inspection(
         })
 
     # Root & torso detection
+    # First, inspect real Blender IK constraints (if provided) so pure-IK rigs are recognized cleanly
+    raw_ik_constraints: list[dict[str, Any]] = [
+        c for c in (inspection.get("ik_constraints") or []) if isinstance(c, dict)
+    ]
+    ik_target_bones: set[str] = set()
+    for c in raw_ik_constraints:
+        for k in ("effector_bone", "pole_bone", "pole_driver_bone"):
+            bn = str(c.get(k) or "")
+            if bn:
+                ik_target_bones.add(bn)
+
+    # Pre-classify active intra-armature IK constraints into limbs using mappings or generic 3D anatomy
+    def _classify_ik_constraints() -> dict[str, dict[str, Any]]:
+        detected_by_limb: dict[str, tuple[int, dict[str, Any]]] = {}
+        rest_min_z = float(inspection.get("rest_min_z_m", 0.0) or 0.0)
+        rest_h = max(0.5, float(inspection.get("rest_height_m", 1.7) or 1.7))
+        rf = inspection.get("rest_forward") or [0.0, -1.0, 0.0]
+        fx, fy = float(rf[0]), float(rf[1])
+        fnorm = math.hypot(fx, fy) or 1.0
+        fx, fy = fx / fnorm, fy / fnorm
+        # In Blender Z-up, character left = up (+Z) x forward = (-fy, fx)
+        left_x, left_y = -fy, fx
+
+        mapped_bone_to_limb: dict[str, str] = {}
+        for idx, limb in (
+            (1, "leg_l"), (4, "leg_l"), (7, "leg_l"),
+            (2, "leg_r"), (5, "leg_r"), (8, "leg_r"),
+            (16, "arm_l"), (18, "arm_l"), (20, "arm_l"),
+            (17, "arm_r"), (19, "arm_r"), (21, "arm_r"),
+        ):
+            tb = mapping_by_idx[idx]["target_bone"]
+            if tb:
+                mapped_bone_to_limb[tb] = limb
+
+        for con in raw_ik_constraints:
+            if float(con.get("influence", 1.0)) < 0.5:
+                continue
+            eff = str(con.get("effector_bone") or "")
+            chain_bones = [str(b) for b in (con.get("chain_bones") or []) if b]
+            if not eff or eff not in bone_map or len(chain_bones) < 2:
+                continue
+            lower_b = chain_bones[0]
+            upper_b = chain_bones[1]
+            if lower_b not in bone_map or upper_b not in bone_map:
+                continue
+            low_owner = _normalize_token(lower_b)
+            # Skip internal helper chains (e.g. Rigify MCH/ORG) when named IK/FK controls exist
+            is_helper_chain = any(tok in low_owner for tok in ("mch-", "org-", "mch_", "org_"))
+
+            limb = mapped_bone_to_limb.get(lower_b) or mapped_bone_to_limb.get(upper_b) or ""
+            if not limb:
+                side = _detect_side(lower_b) or _detect_side(upper_b) or _detect_side(eff)
+                upper_pos = bone_map[upper_b].get("head_world") or [0.0, 0.0, 0.0]
+                end_pos = (
+                    bone_map[lower_b].get("tail_world")
+                    if con.get("use_tail", True)
+                    else bone_map[lower_b].get("head_world")
+                ) or bone_map[eff].get("head_world") or [0.0, 0.0, 0.0]
+                if side is None:
+                    proj = float(upper_pos[0]) * left_x + float(upper_pos[1]) * left_y
+                    if abs(proj) > 0.02:
+                        side = "L" if proj > 0.0 else "R"
+                if side is None:
+                    continue
+                upper_rel_z = (float(upper_pos[2]) - rest_min_z) / rest_h
+                end_rel_z = (float(end_pos[2]) - rest_min_z) / rest_h
+                if upper_rel_z > 0.65:
+                    kind = "arm"
+                elif upper_rel_z <= 0.65 and end_rel_z < 0.30:
+                    kind = "leg"
+                else:
+                    continue
+                limb = f"{kind}_{side.lower()}"
+
+            is_deform_chain = bool(bone_map[lower_b].get("is_deform")) and bool(bone_map[upper_b].get("is_deform"))
+            has_driver = bool(con.get("has_driver"))
+            # Score: prefer undriven deform-bone chains (direct pure IK) over helper chains
+            score = (30 if is_deform_chain else 0) + (20 if not has_driver else 0) + (0 if is_helper_chain else 15)
+            prev = detected_by_limb.get(limb)
+            if prev is None or score > prev[0]:
+                detected_by_limb[limb] = (
+                    score,
+                    {
+                        "limb": limb,
+                        "effector_bone": eff,
+                        "pole_bone": str(con.get("pole_driver_bone") or con.get("pole_bone") or ""),
+                        "chain_upper_bone": upper_b,
+                        "chain_lower_bone": lower_b,
+                        "has_driver": has_driver,
+                        "is_deform_chain": is_deform_chain,
+                        "is_helper_chain": is_helper_chain,
+                    },
+                )
+        return {limb: item for limb, (_, item) in detected_by_limb.items()}
+
+    constraint_ik_by_limb = _classify_ik_constraints()
+
+    # Helper to pick the true skeleton root by hierarchy topology instead of arbitrary alphabetical order
+    def _pick_topological_root() -> str:
+        children_count: dict[str, int] = {b["name"]: 0 for b in bones}
+        for b in bones:
+            par = b.get("parent")
+            if par and par in children_count:
+                children_count[par] += 1
+
+        def _descendant_count(start: str) -> int:
+            # Count total descendants via simple DFS over bone_map
+            child_map: dict[str, list[str]] = {}
+            for bb in bones:
+                p = bb.get("parent")
+                if p:
+                    child_map.setdefault(p, []).append(bb["name"])
+            seen: set[str] = set()
+            stack = list(child_map.get(start, []))
+            while stack:
+                cur = stack.pop()
+                if cur not in seen:
+                    seen.add(cur)
+                    stack.extend(child_map.get(cur, []))
+            return len(seen)
+
+        top_bones = [b["name"] for b in bones if not b.get("parent")]
+        if not top_bones:
+            return bones[0]["name"] if bones else ""
+        leg_l_up = (constraint_ik_by_limb.get("leg_l") or {}).get("chain_upper_bone", "")
+        leg_r_up = (constraint_ik_by_limb.get("leg_r") or {}).get("chain_upper_bone", "")
+        ranked: list[tuple[int, int, int, str]] = []
+        for name in top_bones:
+            is_ik_ctrl = 1 if name in ik_target_bones else 0
+            drives_legs = (
+                (1 if (leg_l_up and _is_bone_ancestor(bone_map, name, leg_l_up)) else 0)
+                + (1 if (leg_r_up and _is_bone_ancestor(bone_map, name, leg_r_up)) else 0)
+            )
+            desc = _descendant_count(name)
+            ranked.append((drives_legs, -is_ik_ctrl, desc, name))
+        ranked.sort(reverse=True)
+        return ranked[0][3]
+
     if is_reallusion_cc:
         # In CC4/iClone 8, CC_Base_Hip is the true parent of BOTH upper body (CC_Base_Waist) and
         # lower body (CC_Base_Pelvis -> Thighs). Never drive CC_Base_Pelvis as root/torso!
@@ -1062,8 +1247,7 @@ def build_auto_profile_from_inspection(
             root_bone = hip_bone or ground_root
             torso_bone = ""
         if not root_bone:
-            top_bones = [b["name"] for b in bones if not b.get("parent")]
-            root_bone = top_bones[0] if top_bones else (bones[0]["name"] if bones else "")
+            root_bone = _pick_topological_root()
     else:
         root_bone = _find_best_bone(
             bones,
@@ -1071,14 +1255,32 @@ def build_auto_profile_from_inspection(
             side=None,
         )
         if not root_bone:
-            top_bones = [b["name"] for b in bones if not b.get("parent")]
-            root_bone = top_bones[0] if top_bones else (bones[0]["name"] if bones else "")
+            root_bone = _pick_topological_root()
         torso_bone = _find_best_bone(
             bones,
             (r"^torso$", r"^hips?$", r"(^|[._\-])hips?$", r"pelvis", r"^cog$"),
             side=None,
             exclude={root_bone},
         )
+        # Topological fallback for ground-root + pelvis hierarchy (e.g. non-English pure-IK rigs)
+        if not torso_bone and root_bone and root_bone in bone_map:
+            root_z = bone_map[root_bone]["head_world"][2]
+            leg_l_up = mapping_by_idx[1]["target_bone"] or (constraint_ik_by_limb.get("leg_l") or {}).get("chain_upper_bone", "")
+            leg_r_up = mapping_by_idx[2]["target_bone"] or (constraint_ik_by_limb.get("leg_r") or {}).get("chain_upper_bone", "")
+            if abs(root_z) < 0.25 and leg_l_up and leg_r_up:
+                pelvis_cands = [
+                    b["name"]
+                    for b in bones
+                    if b["name"] != root_bone
+                    and b.get("head_world", [0, 0, 0])[2] > 0.35
+                    and _is_bone_ancestor(bone_map, root_bone, b["name"])
+                    and _is_bone_ancestor(bone_map, b["name"], leg_l_up)
+                    and _is_bone_ancestor(bone_map, b["name"], leg_r_up)
+                ]
+                if pelvis_cands:
+                    # Deepest common ancestor of both legs is the pelvis/hips bone
+                    pelvis_cands.sort(key=lambda n: bone_map[n].get("depth", 0), reverse=True)
+                    torso_bone = pelvis_cands[0]
         # Only treat torso_bone as a decoupled pelvis if root_bone is near ground (z < 0.25) and torso is above it
         decouple = False
         if root_bone and torso_bone and root_bone in bone_map and torso_bone in bone_map:
@@ -1092,7 +1294,7 @@ def build_auto_profile_from_inspection(
         # Structural safety guard: if the chosen pelvis bone only drives legs (e.g. CC_Base_Pelvis)
         # while its parent drives both spine and legs (e.g. CC_Base_Hip), promote to the parent bone.
         spine1_b = mapping_by_idx[3]["target_bone"]
-        thigh_l_b = mapping_by_idx[1]["target_bone"]
+        thigh_l_b = mapping_by_idx[1]["target_bone"] or (constraint_ik_by_limb.get("leg_l") or {}).get("chain_upper_bone", "")
         driver_key = "torso" if decouple else "root"
         driver_bone = torso_bone if decouple else root_bone
         if driver_bone and spine1_b and thigh_l_b:
@@ -1127,7 +1329,7 @@ def build_auto_profile_from_inspection(
                     "mode": "fk",
                 })
 
-    # Auto-detect IK chains (effector + pole + toe_ik + switch) for custom rigs
+    # Auto-detect IK chains (effector + pole + toe_ik + switch) for custom & pure-IK rigs
     def _find_ik_bone(patterns: tuple[str, ...], side: str) -> str:
         cands: list[tuple[int, int, str]] = []
         for bone in bones:
@@ -1157,10 +1359,36 @@ def build_auto_profile_from_inspection(
         ("arm_r", "右臂 (Arm R)", "R", 17, 19, 21, (r"hand.?ik", r"ik.?hand", r"arm.?ik", r"ik.?arm", r"wrist.?ik"), (r"arm.?ik.?target", r"elbow.?pole", r"arm.?pole", r"pole.?arm", r"pole.?elbow"), ()),
     )
     for limb_key, limb_label, side, up_i, lo_i, end_i, eff_pats, pole_pats, toe_pats in limb_specs:
+        sw = sw_by_limb.get(limb_key)
+        con_ik = constraint_ik_by_limb.get(limb_key)
         eff_bone = _find_ik_bone(eff_pats, side)
         pole_bone = _find_ik_bone(pole_pats, side)
         toe_ik_bone = _find_ik_bone(toe_pats, side) if toe_pats else ""
-        sw = sw_by_limb.get(limb_key)
+        chain_upper = ""
+        chain_lower = ""
+        ik_type = "fk_snap"
+
+        fk_up = mapping_by_idx[up_i]["target_bone"]
+        fk_lo = mapping_by_idx[lo_i]["target_bone"]
+        fk_end = mapping_by_idx[end_i]["target_bone"]
+
+        # If a real undriven Blender IK constraint directly controls the limb without an IK/FK switch,
+        # treat it as a direct pure-IK chain!
+        if con_ik is not None and not con_ik.get("has_driver") and sw is None and not con_ik.get("is_helper_chain"):
+            eff_bone = con_ik["effector_bone"]
+            pole_bone = con_ik["pole_bone"] or pole_bone
+            chain_upper = con_ik["chain_upper_bone"]
+            chain_lower = con_ik["chain_lower_bone"]
+            ik_type = "direct_ik"
+        elif eff_bone:
+            if con_ik is not None:
+                chain_upper = con_ik.get("chain_upper_bone", "")
+                chain_lower = con_ik.get("chain_lower_bone", "")
+                if not pole_bone:
+                    pole_bone = con_ik.get("pole_bone", "")
+            has_fk_triple = bool(fk_up and fk_lo and fk_end)
+            ik_type = "fk_snap" if (sw is not None or has_fk_triple) else "direct_ik"
+
         fk_val = float(sw["value"]) if sw else 1.0
         ik_val = 0.0 if fk_val >= 0.5 else 1.0
         pole_prop = ""
@@ -1172,12 +1400,16 @@ def build_auto_profile_from_inspection(
             "limb": limb_key,
             "label": limb_label,
             "enabled": bool(eff_bone),
+            "ik_type": ik_type,
             "effector_bone": eff_bone,
             "pole_bone": pole_bone,
             "toe_ik_bone": toe_ik_bone,
-            "fk_upper_bone": mapping_by_idx[up_i]["target_bone"],
-            "fk_lower_bone": mapping_by_idx[lo_i]["target_bone"],
-            "fk_end_bone": mapping_by_idx[end_i]["target_bone"],
+            "chain_upper_bone": chain_upper,
+            "chain_lower_bone": chain_lower,
+            "drive_rotation": True,
+            "fk_upper_bone": fk_up,
+            "fk_lower_bone": fk_lo,
+            "fk_end_bone": fk_end,
             "fk_toe_bone": toe_by_side.get(side, "") if toe_pats else "",
             "switch_bone": sw["bone"] if sw else "",
             "switch_property": sw["property"] if sw else "IK_FK",
@@ -1185,12 +1417,20 @@ def build_auto_profile_from_inspection(
             "fk_value": fk_val,
             "pole_property": pole_prop,
         })
-    ik_caps = summarize_ik_capabilities(ik_chains)
+    ik_caps = summarize_ik_capabilities(ik_chains, ik_fk_switches)
 
     # Estimate yaw correction if character rest forward differs from -Y
     forward_yaw_deg = _estimate_forward_yaw_deg(inspection)
 
-    default_profile_suffix = "_CC4_FK" if is_reallusion_cc else "_FK映射"
+    # Pure-IK rigs default to their active IK solver mode instead of FK
+    default_solver_mode = "fk"
+    if ik_caps.get("is_pure_ik"):
+        default_solver_mode = "ik" if ik_caps.get("has_arm_ik") else ("ik_legs" if ik_caps.get("has_leg_ik") else "fk")
+
+    hips_l_bone = mapping_by_idx[1]["target_bone"] or (constraint_ik_by_limb.get("leg_l") or {}).get("chain_upper_bone", "")
+    hips_r_bone = mapping_by_idx[2]["target_bone"] or (constraint_ik_by_limb.get("leg_r") or {}).get("chain_upper_bone", "")
+
+    default_profile_suffix = "_CC4_FK" if is_reallusion_cc else ("_IK映射" if ik_caps.get("is_pure_ik") else "_FK映射")
     now = _dt.datetime.now(_dt.timezone.utc).astimezone().isoformat(timespec="seconds")
     return {
         "schema_version": PROFILE_SCHEMA_VERSION,
@@ -1208,15 +1448,15 @@ def build_auto_profile_from_inspection(
             "collection_name": collection_name,
             "is_builtin_default": False,
         },
-        "solver_mode": "fk",
+        "solver_mode": default_solver_mode,
         "ik_fk_switches": ik_fk_switches,
         "ik_chains": ik_chains,
         "ik_capabilities": ik_caps,
         "root_config": {
             "root_bone": root_bone,
             "torso_bone": torso_bone,
-            "hips_left_bone": mapping_by_idx[1]["target_bone"],
-            "hips_right_bone": mapping_by_idx[2]["target_bone"],
+            "hips_left_bone": hips_l_bone,
+            "hips_right_bone": hips_r_bone,
             "decouple_ground_root": decouple,
             "auto_scale_from_legs": True,
             "scale_multiplier": 1.0,
@@ -1360,13 +1600,18 @@ def validate_and_normalize_profile(raw: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(chain, dict) or not chain.get("limb"):
             continue
         eff = str(chain.get("effector_bone") or "").strip()
+        ik_type = _infer_ik_chain_type(chain)
         clean_chains.append({
             "limb": str(chain["limb"]),
             "label": str(chain.get("label") or chain["limb"]),
             "enabled": bool(chain.get("enabled", bool(eff))) and bool(eff),
+            "ik_type": ik_type,
             "effector_bone": eff,
             "pole_bone": str(chain.get("pole_bone") or "").strip(),
             "toe_ik_bone": str(chain.get("toe_ik_bone") or "").strip(),
+            "chain_upper_bone": str(chain.get("chain_upper_bone") or "").strip(),
+            "chain_lower_bone": str(chain.get("chain_lower_bone") or "").strip(),
+            "drive_rotation": bool(chain.get("drive_rotation", True)),
             "fk_upper_bone": str(chain.get("fk_upper_bone") or "").strip(),
             "fk_lower_bone": str(chain.get("fk_lower_bone") or "").strip(),
             "fk_end_bone": str(chain.get("fk_end_bone") or "").strip(),
@@ -1378,7 +1623,7 @@ def validate_and_normalize_profile(raw: dict[str, Any]) -> dict[str, Any]:
             "pole_property": str(chain.get("pole_property") or "").strip(),
         })
     profile["ik_chains"] = clean_chains
-    profile["ik_capabilities"] = summarize_ik_capabilities(clean_chains)
+    profile["ik_capabilities"] = summarize_ik_capabilities(clean_chains, clean_switches)
     profile.setdefault("ik_extension", {"reserved": True, "foot_ik_enabled": False, "hand_ik_enabled": False, "targets": {}})
     return profile
 
