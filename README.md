@@ -48,8 +48,6 @@
 
 <br />
 
-> **点击上方动图或下方按钮前往哔哩哔哩（Bilibili）观看完整高清宣传片（含原声配乐与功能实机演示）**
-
 [![Watch on Bilibili](https://img.shields.io/badge/%E2%96%B6%20%E5%89%8D%E5%BE%80%20Bilibili%20%E8%A7%82%E7%9C%8B%E5%AE%8C%E6%95%B4%E9%AB%98%E6%B8%85%E5%AE%A3%E4%BC%A0%E7%89%87-FB7299?style=for-the-badge&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1p2k1zoED4/)
 
 </div>

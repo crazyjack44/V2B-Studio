@@ -48,8 +48,6 @@
 
 <br />
 
-> **Click the animated preview above or the button below to watch the full HD promo video on Bilibili (with soundtrack & real footage demo)**
-
 [![Watch on Bilibili](https://img.shields.io/badge/%E2%96%B6%20Watch%20Full%20HD%20Promo%20Video%20on%20Bilibili-FB7299?style=for-the-badge&logo=bilibili&logoColor=white)](https://www.bilibili.com/video/BV1p2k1zoED4/)
 
 </div>
