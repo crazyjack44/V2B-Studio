@@ -8,6 +8,73 @@ from typing import Any
 import numpy as np
 
 
+def smooth_track_boxes(repaired_detections, track_ids, fps, frame_width=None, frame_height=None, *,
+                       image_size=None, enabled=True, center_cutoff=1.8, center_beta=0.05, size_cutoff=1.2,
+                       size_beta=0.02, d_cutoff=1.0):
+    """Filter center and extent per continuous track without filling missing detections."""
+    from scipy.ndimage import median_filter
+    from .motion_stabilizer import one_euro_filter_nd
+
+    result = [{tid: np.array(box, copy=True) for tid, box in frame.items()} for frame in repaired_detections]
+    report = {"applied": False, "center_rms_change_px": 0.0, "size_rms_change_px": 0.0}
+    if not enabled or len(result) < 5 or fps <= 0:
+        return result, report
+    if image_size is not None:
+        frame_width, frame_height = image_size
+    bounds = np.array([np.inf if x is None else x for x in (frame_width, frame_height)])
+    if np.any(bounds < 4):
+        raise ValueError("Image dimensions must accommodate a four-pixel box")
+
+    def filtered(values, cutoff, beta):
+        clean = median_filter(values, size=(3, 1), mode="nearest")
+        return one_euro_filter_nd(clean, fps, cutoff, beta, d_cutoff)
+
+    diffs = []
+    for tid in track_ids:
+        indices = np.array([i for i, frame in enumerate(result) if tid in frame], dtype=int)
+        for run in np.split(indices, np.flatnonzero(np.diff(indices) > 1) + 1):
+            if len(run) < 5:
+                continue
+            boxes = np.stack([result[i][tid] for i in run]).astype(float)
+            for column in boxes.T:
+                ok = np.isfinite(column)
+                if not ok.all():
+                    column[:] = np.interp(run, run[ok], column[ok]) if ok.any() else 0
+            center = (boxes[:, :2] + boxes[:, 2:]) / 2
+            extent = boxes[:, 2:] - boxes[:, :2]
+            size = np.clip(filtered(extent, size_cutoff, size_beta), 4, bounds)
+            lower = np.clip(filtered(center, center_cutoff, center_beta) - size / 2,
+                            np.where(np.isfinite(bounds), 0.0, -np.inf), bounds - size)
+            output = np.column_stack((lower, lower + size)).astype(np.float32)
+            for i, box in zip(run, output):
+                result[i][tid] = box
+            diffs.append(np.column_stack((lower + size / 2 - center, size - extent)))
+    if diffs:
+        changes = np.concatenate(diffs)
+        report.update(applied=True, center_rms_change_px=float(np.sqrt(np.mean(changes[:, :2]**2))),
+                      size_rms_change_px=float(np.sqrt(np.mean(changes[:, 2:]**2))))
+    return result, report
+
+
+def stabilize_sequence_betas(predictions):
+    """Lock each actor's shape from finite inferred samples before densification."""
+    items = predictions.items() if isinstance(predictions, dict) else enumerate(predictions)
+    result = predictions.copy()
+    valid = [(key, pred) for key, pred in items if pred is not None and "betas" in pred]
+    report = {"applied": False, "mean_l2_offset": 0.0, "max_l2_offset": 0.0}
+    if not valid:
+        return result, report
+    samples = np.stack([pred["betas"] for _, pred in valid])
+    finite = np.isfinite(samples)
+    median = np.ma.median(np.ma.array(samples, mask=~finite), axis=0).filled(0)
+    offsets = np.linalg.norm(np.where(finite, samples - median, 0), axis=-1)[finite.any(axis=-1)]
+    for key, pred in valid:
+        result[key] = {**pred, "betas": median.astype(np.result_type(samples.dtype, np.float32), copy=True)}
+    report.update(applied=True, mean_l2_offset=float(offsets.mean()) if offsets.size else 0.0,
+                  max_l2_offset=float(offsets.max(initial=0)))
+    return result, report
+
+
 def box_iou(a: np.ndarray, b: np.ndarray) -> float:
     x1 = max(float(a[0]), float(b[0]))
     y1 = max(float(a[1]), float(b[1]))

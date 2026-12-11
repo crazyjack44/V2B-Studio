@@ -7,7 +7,9 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import subprocess
 import sys
 from threading import Event
 from typing import Any, Callable
@@ -230,8 +232,120 @@ def inspect_weights_status(root_dir: Path) -> dict[str, Any]:
         "missing_registration": missing_registration,
         "all_public_ready": len(missing_public) == 0,
         "all_ready": len(missing_public) == 0 and len(missing_registration) == 0,
+        "smplx2smpl_joints_exists": _is_non_empty_file(resolved / "data" / "body_models" / "smplx2smpl_joints.npy"),
         "official_links": dict(OFFICIAL_LINKS),
     }
+
+
+_RE_CLIP_PRETRAINED = re.compile(
+    r"(open_clip\.create_model\(\s*['\"]ViT-L-14-quickgelu['\"]\s*,\s*pretrained\s*=\s*)(['\"][^'\"]+['\"])",
+    re.DOTALL,
+)
+_RE_DINO_PRETRAINED = re.compile(
+    r"(Dinov2Backbone\([^\n)]*?\bpretrained\s*=\s*)True\b"
+)
+_SMPL_JOINTS_ORIG = (
+    "self.register_buffer('smpl_joints', torch.from_numpy(np.load(SMPLX2SMPL_JOINTS)).float())"
+)
+_SMPL_JOINTS_PATCHED = (
+    "self.register_buffer('smpl_joints', "
+    "torch.from_numpy(np.load(SMPLX2SMPL_JOINTS)).float() "
+    "if __import__('os').path.isfile(SMPLX2SMPL_JOINTS) "
+    "else torch.zeros((33, 10475), dtype=torch.float32))"
+)
+
+
+def patch_prompthmr_offline_source(dest_dir: Path) -> dict[str, bool]:
+    """Idempotently patch PromptHMR inference source so loading checkpoint.ckpt never downloads HF/Hub weights.
+
+    `checkpoint.ckpt` already stores all 152 `clip_encoder` weights, all 343 `image_encoder.backbone`
+    weights, and the exact `(33, 10475)` `smplx.smpl_joints` buffer, and `load_model_from_folder`
+    immediately overwrites them with `load_state_dict(..., strict=True)`.
+    """
+    root = Path(dest_dir).resolve()
+    patched = {"clip_encoder": False, "image_encoder": False, "smpl_wrapper": False}
+
+    clip_file = root / "prompt_hmr" / "models" / "components" / "clip_encoder.py"
+    if clip_file.is_file():
+        text = clip_file.read_text(encoding="utf-8", errors="replace")
+        updated, count = _RE_CLIP_PRETRAINED.subn(r"\1None", text)
+        if count > 0 and updated != text:
+            clip_file.write_text(updated, encoding="utf-8")
+            patched["clip_encoder"] = True
+
+    img_file = root / "prompt_hmr" / "models" / "components" / "image_encoder.py"
+    if img_file.is_file():
+        text = img_file.read_text(encoding="utf-8", errors="replace")
+        updated, count = _RE_DINO_PRETRAINED.subn(r"\1False", text)
+        if count > 0 and updated != text:
+            img_file.write_text(updated, encoding="utf-8")
+            patched["image_encoder"] = True
+
+    smpl_file = root / "prompt_hmr" / "smpl_family" / "smpl_wrapper.py"
+    if smpl_file.is_file():
+        text = smpl_file.read_text(encoding="utf-8", errors="replace")
+        if _SMPL_JOINTS_ORIG in text and _SMPL_JOINTS_PATCHED not in text:
+            updated = text.replace(_SMPL_JOINTS_ORIG, _SMPL_JOINTS_PATCHED, 1)
+            smpl_file.write_text(updated, encoding="utf-8")
+            patched["smpl_wrapper"] = True
+
+    return patched
+
+
+def materialize_smplx2smpl_joints(dest_dir: Path, *, python_exe: str | None = None) -> bool:
+    """Extract bit-for-bit exact `smplx2smpl_joints.npy` from `checkpoint.ckpt` if absent on disk."""
+    root = Path(dest_dir).resolve()
+    target = root / "data" / "body_models" / "smplx2smpl_joints.npy"
+    if _is_non_empty_file(target):
+        return True
+    ckpt = root / "data" / "pretrain" / "phmr" / "checkpoint.ckpt"
+    if not _is_non_empty_file(ckpt):
+        return False
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target.with_name(f".{target.name}.{os.getpid()}.tmp.npy")
+
+    # 1. Try in-process when torch + numpy are installed in the active Python environment.
+    try:
+        import numpy as np
+        import torch
+
+        payload = torch.load(str(ckpt), map_location="cpu", weights_only=True)
+        sd = payload.get("state_dict") if isinstance(payload, dict) else None
+        tensor = sd.get("smplx.smpl_joints") if isinstance(sd, dict) else None
+        if tensor is not None:
+            arr = tensor.detach().cpu().numpy().astype(np.float32)
+            np.save(tmp_path, arr)
+            tmp_path.replace(target)
+            return _is_non_empty_file(target)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+
+    # 2. Fallback to the provided PromptHMR Python executable (which has torch + numpy).
+    if python_exe and Path(python_exe).is_file():
+        script = (
+            "import sys, numpy as np, torch\n"
+            "ckpt, tmp, dst = sys.argv[1], sys.argv[2], sys.argv[3]\n"
+            "data = torch.load(ckpt, map_location='cpu', weights_only=True)\n"
+            "sd = data.get('state_dict') if isinstance(data, dict) else None\n"
+            "t = sd.get('smplx.smpl_joints') if isinstance(sd, dict) else None\n"
+            "if t is None: sys.exit(2)\n"
+            "np.save(tmp, t.detach().cpu().numpy().astype(np.float32))\n"
+            "import os; os.replace(tmp, dst)\n"
+        )
+        try:
+            proc = subprocess.run(
+                [str(python_exe), "-c", script, str(ckpt), str(tmp_path), str(target)],
+                capture_output=True, text=True, timeout=60, check=False,
+            )
+            if proc.returncode == 0 and _is_non_empty_file(target):
+                return True
+        except Exception:
+            pass
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+    return False
 
 
 def _check_cancelled(cancel_event: Event | None) -> None:
@@ -401,6 +515,7 @@ def _install_prompthmr_source(
     base_pct: int = 10,
 ) -> None:
     if _is_non_empty_file(dest_dir / "prompt_hmr" / "__init__.py"):
+        patch_prompthmr_offline_source(dest_dir)
         return
     _emit(progress_callback, "正在从 GitHub 下载 PromptHMR 推理源码…", base_pct)
     zip_path = dest_dir / ".prompthmr-src.zip"
@@ -433,6 +548,7 @@ def _install_prompthmr_source(
                 shutil.copy2(src_item, dst_item)
         if not _is_non_empty_file(dest_dir / "prompt_hmr" / "__init__.py"):
             raise RuntimeError("解压 PromptHMR 源码后未找到 prompt_hmr/__init__.py")
+        patch_prompthmr_offline_source(dest_dir)
     finally:
         zip_path.unlink(missing_ok=True)
         shutil.rmtree(tmp_extract, ignore_errors=True)
@@ -548,7 +664,7 @@ def download_public_weights(
     cancel_event: Event | None = None,
 ) -> dict[str, Any]:
     """Download all publicly hosted PromptHMR weights into `dest_dir`."""
-    del python_exe, pip_index_url  # Preserved for CLI/caller backwards compatibility.
+    del pip_index_url  # Preserved for CLI/caller backwards compatibility.
     resolved_dest = Path(dest_dir).resolve()
     resolved_dest.mkdir(parents=True, exist_ok=True)
 
@@ -616,6 +732,10 @@ def download_public_weights(
         )
         _emit(progress_callback, summary, 100)
         raise RuntimeError(summary)
+
+    # Ensure offline inference patches and smplx2smpl_joints.npy are always materialized when possible.
+    patch_prompthmr_offline_source(resolved_dest)
+    materialize_smplx2smpl_joints(resolved_dest, python_exe=python_exe)
 
     status = inspect_weights_status(resolved_dest)
     if status["missing_registration"]:

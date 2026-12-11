@@ -20,6 +20,8 @@ from ..core.contracts import (
     SkeletonFramePose,
     VideoMetadataContract,
 )
+
+
 def load_cached_motion(
     video: Path,
     directory: Path,
@@ -30,6 +32,7 @@ def load_cached_motion(
     cancel_event: threading.Event | None = None,
     isolate_colmap_subprocess: bool = False,
     colmap_progress_range: tuple[int, int] = (25, 84),
+    stabilize_motion: bool = True,
 ) -> tuple[VideoMetadataContract, CameraTrackContract, CharacterPoseContract]:
     t_load_start = time.perf_counter()
     if cancel_event is not None and cancel_event.is_set():
@@ -37,7 +40,6 @@ def load_cached_motion(
     try:
         import cv2
         import numpy as np
-        from scipy.ndimage import gaussian_filter1d, median_filter
         from scipy.optimize import linear_sum_assignment
         from scipy.spatial.transform import Rotation
     except ImportError as exc:
@@ -45,8 +47,8 @@ def load_cached_motion(
     from .background_camera import (
         OPTICAL_TO_BLENDER_CAMERA,
         solve_background_camera,
-        stabilize_static_camera_motion,
     )
+    from .motion_stabilizer import stabilize_prompthmr_motion
 
     if not video.is_file():
         raise FileNotFoundError(f"Source video does not exist: {video}")
@@ -136,35 +138,32 @@ def load_cached_motion(
     rotations[:, :, 0] = camera_orientations[:, None] @ rotations[:, :, 0]
     people = rotations.shape[1]
     quats = Rotation.from_matrix(rotations.reshape(-1, 3, 3)).as_quat().reshape(frames, people, 22, 4)
-    signs = np.where((quats[1:] * quats[:-1]).sum(axis=-1) < 0, -1, 1)
-    quats[1:] *= np.cumprod(signs, axis=0)[..., None]
-    quats = gaussian_filter1d(quats, sigma=1.15, axis=0, mode="nearest")
-    quats /= np.linalg.norm(quats, axis=-1, keepdims=True)
-    quats = quats[..., [3, 0, 1, 2]]
-
     # Transform before smoothing so camera motion is removed from the pose estimates.
     world = np.einsum("fij,fapj->fapi", camera_orientations, optical) + camera_centers[:, None, None, :]
-    world = gaussian_filter1d(
-        median_filter(world, size=(3, 1, 1, 1), mode="nearest"),
-        sigma=1.0, axis=0, mode="nearest",
-    )
-    if camera_solution.quality.get("method") in {"static_tripod", "tripod_pure_rotation"}:
-        world, stab_info = stabilize_static_camera_motion(world, camera_centers, fps)
-        camera_solution.quality["static_stabilization"] = stab_info
+    method = camera_solution.quality.get("method")
+    if stabilize_motion:
+        world, quats, foot_contacts, info = stabilize_prompthmr_motion(
+            world, quats, camera_centers, fps, camera_method=method, intrinsics=intrinsics,
+            optical_joints=optical, optical_to_world=camera_orientations, image_size=(width, height),
+        )
+        camera_solution.quality["motion_stabilization"] = info
+        if method in {"static_tripod", "tripod_pure_rotation"}:
+            camera_solution.quality["static_stabilization"] = {
+                k: info[k] for k in ("applied", "depth_jitter_rms_mm", "foot_lock_frames")
+            }
+    else:
+        signs = np.where((quats[1:] * quats[:-1]).sum(axis=-1) < 0, -1, 1)
+        quats[1:] *= np.cumprod(signs, axis=0)[..., None]
+        feet = world[..., [21, 19, 24, 22], :]
+        velocity = np.gradient(feet, axis=0) * fps if frames > 1 else np.zeros_like(feet)
+        foot_contacts = (feet[..., 2] < 0.12) & (np.linalg.norm(velocity, axis=-1) < 0.45)
+    quats = quats[..., [3, 0, 1, 2]]
 
     # Use observed joints for preview. Interpolate the spine landmarks that BODY_25 omits.
     world_24 = world[..., [8, 12, 9, 8, 13, 10, 8, 14, 11, 8, 19, 22, 1, 5, 2, 0, 5, 2, 6, 3, 7, 4, 7, 4], :]
     pelvis, neck = world[..., 8, :], world[..., 1, :]
     for index, fraction in ((3, 0.25), (6, 0.5), (9, 0.75)):
         world_24[..., index, :] = pelvis + fraction * (neck - pelvis)
-
-    # Estimate [L_Heel, L_Toe, R_Heel, R_Toe] ground contact from gravity-aligned BODY_25 landmarks.
-    foot_landmarks = world[..., [21, 19, 24, 22], :]
-    if frames > 1:
-        foot_speed = np.linalg.norm(np.gradient(foot_landmarks, axis=0), axis=-1) * fps
-    else:
-        foot_speed = np.zeros(foot_landmarks.shape[:3], dtype=float)
-    foot_contacts = (foot_landmarks[..., 2] < 0.12) & (foot_speed < 0.45)
 
     actors = []
     for person in range(people):

@@ -13,7 +13,7 @@
 
 **V2B-Studio**
 
-*Convert movie, TV, and short-form video clips directly into editable Blender character clay animations, retargeted rigs, and recovered camera tracks — featuring Click-to-Pick Actor selection, Blender Live Link hot sync, native CC4/iClone 8 rig support, offline local GPU inference, and MCP Server*
+*Convert movie, TV, and short-form video clips directly into editable Blender character clay animations, retargeted rigs, and recovered camera tracks — featuring P0 motion stabilization, Click-to-Pick Actor selection, Blender Live Link hot sync, native CC4/iClone 8 rig support, offline local GPU inference, and MCP Server*
 
 <br />
 
@@ -21,8 +21,8 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v2.3.1-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.1)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.1)
+[![Release](https://img.shields.io/badge/Release-v2.3.3-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
@@ -32,7 +32,7 @@
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.1](#-whats-new-in-v231) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
+[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.3](#-whats-new-in-v233) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
 
 </div>
 
@@ -56,25 +56,24 @@
 
 ## 📦 Download
 
-Pre-built Windows x64 desktop packages are published directly in **[Releases (v2.3.1)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.1)** (by default storing downloaded weights, runtimes, and outputs in `./data` next to the executable):
+Pre-built Windows x64 desktop packages are published directly in **[Releases (v2.3.3)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)** (by default storing downloaded weights, runtimes, and outputs in `./data` next to the executable):
 
 | Asset | Type | Notes |
 | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.3.1.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-Setup-2.3.1.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
-| [**`V2B-Studio-2.3.1-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.1/V2B-Studio-2.3.1-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
+| [**`V2B-Studio-Setup-2.3.3.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.3/V2B-Studio-Setup-2.3.3.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
+| [**`V2B-Studio-2.3.3-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.3/V2B-Studio-2.3.3-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
 | [**Bilibili Promo (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | Online Promo Video | Watch the full HD showcase on Bilibili ([Direct MP4 Download](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)) |
 
 ---
 
-## 🆕 What's New in v2.3.1
+## 🆕 What's New in v2.3.3
 
-- **🦵 Native Direct-IK Fix for Pure-IK Rigs (v2.3.1)**: Skeleton inspection now reads intra-armature Blender `IK` constraints, effectors, and pole targets directly to distinguish `direct_ik` (pure-IK) from `fk_snap` rigs; pure-IK armatures without FK chains or IK/FK switches are driven directly from SMPL-X joint positions/orientations, with a new per-limb drive mode selector, pure-IK detection badges, and limb alignment error diagnostics in Retarget Studio.
-- **🔄 Built-In One-Click Auto-Updater (v2.3.1)**: Lightweight GitHub Releases update check with concise release notes and one-click upgrade for both NSIS and portable builds while preserving the local `data/` directory.
-
-- **🎯 Click-to-Pick Actor (Remove Bystanders)**: Lightweight CPU-only single-frame person detection (0 MB VRAM) in Step 2 lets you click actors directly on the preview canvas to keep or exclude them, bind per-actor text prompts, and filter PromptHMR inference strictly to selected subjects across single-shot and multi-shot clips.
-- **⚡ Blender Live Link**: Built-in zero-dependency Blender add-on (`v2b_live_link_addon.py`) with one-click installation from V2B Studio, enabling thread-safe hot sync (`replace_v2b` preserving user-created lights, props, and materials, or `open_file`) into a running Blender session — plus two new MCP tools.
-- **🦴 Native Reallusion CC4 / iClone 8 Support & Multi-Angle Retarget Diagnostics**: Dedicated auto-mapping for CC3/CC4/iClone 8/ActorCore skeletons with automatic `RL_BoneRoot -> CC_Base_Hip` `use_connect` unlock; similarity-transform fix for Y-up/Z-up rotated FBX/Mixamo armatures (`RotX 90°`) and joint-to-joint leg-length scaling; new `turn_45` / `side_90` calibration poses, interactive Test Yaw (-180° to +180°) preview slider, and torso/end-effector orientation error metrics.
-- **🚀 RTX 50-Series / CUDA 12.8 & Mirror Downloads**: Automatic PyTorch native SDPA fallback when `xformers` wheels are unavailable, full 15-package dependency checks in the setup wizard, and resumable ModelScope / Hugging Face mirrors with Google Drive fallback links.
+- **🦶 P0 Motion Stabilization Pipeline (Anti-Foot-Slide, De-Jitter & Floor Clamp) (v2.3.3)**: Added `motion_stabilizer.py` combining One-Euro filtering (root translation + SO(3) SLERP joint rotations), static-camera depth/ray stabilization, dual velocity/height foot-contact detection, eased stance-foot locking, anti-penetration floor clamping, tracking confidence propagation, and Blender-side foot-lock IK polish.
+- **🎞️ Default Video Editing Workspace for Multi-Shot Projects (v2.3.3)**: Multi-shot `master_integrated.blend` keeps `Master_Sequence` as the active default scene while automatically opening in the `Video Editing` workspace (`SEQUENCER_PREVIEW`, `SCENES` Outliner, and explicit `scene_camera` bindings on VSE strips) alongside a preserved 3D `Layout` workspace—eliminating the confusing "empty 3D viewport" on initial open.
+- **📦 Offline PromptHMR Patching & Diagnostics (v2.3.3)**: Automatically patches PromptHMR source files to run offline without HuggingFace/OpenCLIP downloads, extracts `smplx2smpl_joints.npy` directly from `checkpoint.ckpt`, adds structured `MISSING_BODY_MODEL_FILES` error reporting, and persists `failed_shots_logs/` and `failed_shots_report.json` before multi-shot temp cleanup.
+- **🎥 Near-Static / Shallow-DOF Camera Routing (v2.3.3)**: Detects low-parallax near-static close-up shots (`near_static_low_parallax`) and routes them directly to `tripod_pan`, skipping fragile COLMAP solves and preventing false drift on half-body framing.
+- **🦵 Native Direct-IK & One-Click Auto-Updater (v2.3.1)**: Supports pure-IK Blender rigs (`direct_ik`) with limb alignment diagnostics, plus built-in GitHub Releases update checking and lossless in-app upgrades preserving `./data`.
+- **🎯 Click-to-Pick Actor, Blender Live Link & CC4 Support (v2.3.0)**: Includes CPU single-frame actor selection to remove bystanders, zero-dependency Blender Live Link hot sync, native Reallusion CC4/iClone 8 mapping, and RTX 50-series / CUDA 12.8 SDPA fallback.
 
 ---
 
@@ -123,10 +122,10 @@ See [docs/MCP_SETUP_GUIDE.md](docs/MCP_SETUP_GUIDE.md) for the full reference of
 ## ✨ Key Features
 
 - **🎞️ Multi-Shot Video Slicer & Click-to-Pick Actor**: Automatic shot-cut detection, timeline trimming, and interactive canvas actor selection to remove bystanders; each shot reconstructs its own coherent world coordinate system.
-- **🧍 Multi-Person Tracking & 3D Human Recovery**: Combines person detection, ByteTrack identity tracking, and PromptHMR pose estimation with per-actor text prompts, occlusion stitching, and native PyTorch SDPA fallback.
-- **🎥 Background-Masked Camera Recovery**: Masks out moving foreground actors and recovers true camera motion and focal length via sparse COLMAP background reconstruction aligned with the actors and reference ground plane.
-- **🦴 Retarget Studio**: Supports Rigify, Reallusion CC4/iClone 8, Mixamo, `UE5-Blender-Rig`, `Quaternius`, and custom `.blend` / `.fbx` characters with auto bone mapping, FK/IK switching, multi-angle Test Yaw previews, orientation diagnostics, and fast re-baking.
-- **⚡ Blender Live Link & Editable Export**: Hot-sync exported assets directly into a running Blender instance, or open standalone `master_integrated.blend` projects containing character animations, recovered cameras, reference floors, and source video backdrops.
+- **🧍 Multi-Person Tracking, 3D Human Recovery & P0 Motion Stabilization**: Combines person detection, ByteTrack identity tracking, offline PromptHMR pose estimation, and One-Euro / foot-contact locking post-processing with per-actor text prompts, occlusion stitching, and native PyTorch SDPA fallback.
+- **🎥 Background-Masked Camera Recovery**: Masks out moving foreground actors and recovers true camera motion and focal length via sparse COLMAP background reconstruction and near-static tripod routing aligned with the actors and reference ground plane.
+- **🦴 Retarget Studio**: Supports Rigify, Reallusion CC4/iClone 8, Mixamo, `UE5-Blender-Rig`, `Quaternius`, and custom `.blend` / `.fbx` characters with auto bone mapping, pure-IK / FK-IK switching, multi-angle Test Yaw previews, orientation diagnostics, and fast re-baking.
+- **⚡ Blender Live Link & Editable Export**: Hot-sync exported assets directly into a running Blender instance, or open standalone `master_integrated.blend` projects (opening multi-shot edits directly into the Video Editing workspace) containing character animations, recovered cameras, reference floors, and source video backdrops.
 
 ---
 
@@ -144,18 +143,19 @@ src/v2b/
 ├── core/
 │   ├── base_stage.py           # Abstract pipeline stage & VRAM budget manager
 │   ├── contracts.py            # Camera, pose, scene & manifest data contracts
-│   └── pipeline_orchestrator.py# Multi-stage orchestration & Blender validation runner
+│   └── pipeline_orchestrator.py# Multi-stage orchestration, failure log persistence & Blender validation
 └── modules/
     ├── actor_picker.py         # Single-frame CPU person detection cache & track matching
     ├── blender_live_link.py    # Blender Live Link probe, hot sync & one-click add-on installer
-    ├── video_validator.py      # Input MP4 format, FPS & codec validation
+    ├── motion_stabilizer.py    # P0 motion stabilization (One-Euro filter, foot-contact lock, floor clamp)
+    ├── video_validator.py      # Input MP4 format validation & structured error classification
     ├── video_slicer.py         # Multi-shot cut detection & clip slicing
-    ├── weights_downloader.py   # PromptHMR weight inspection & ModelScope/HF one-click downloader
-    ├── prompthmr_cache.py      # Per-frame prediction cache & world-space alignment
+    ├── weights_downloader.py   # PromptHMR inspection, offline patching, joint extraction & mirror downloads
+    ├── prompthmr_cache.py      # Per-frame prediction cache, world alignment & motion stabilization
     ├── prompthmr_video.py      # PromptHMR inference wrapper
-    ├── background_camera.py    # Foreground masking & COLMAP camera recovery
-    ├── track_stitcher.py       # Multi-actor track stitching & occlusion bridging
-    ├── retarget_profile.py     # Rigify / CC4 / Mixamo / custom rig mapping & Test Yaw calibration
+    ├── background_camera.py    # Foreground masking, near-static routing & COLMAP camera recovery
+    ├── track_stitcher.py       # Multi-actor track stitching, occlusion bridging & low-confidence smoothing
+    ├── retarget_profile.py     # Rigify / CC4 / Mixamo / pure-IK rig mapping & Test Yaw calibration
     ├── retarget_studio_service.py # Retarget Studio inspection & multi-angle preview service
     ├── camera_solver.py        # Camera trajectory solver
     ├── pose_extractor.py       # Human pose extraction adapter facade
@@ -172,7 +172,7 @@ src/v2b/
 - **GPU**: NVIDIA RTX GPU recommended (8GB+ VRAM with CUDA; RTX 50-series / CUDA 12.8 supported)
 - **Blender**: **Blender 4.5+** recommended (verified round-trip on Blender 5.3)
 - **First-Launch Setup**: The built-in setup wizard validates all 15 PromptHMR / ByteTrack dependencies and guides you through configuring local Blender and Python paths. External model weights (PromptHMR / SMPL-X / YOLO) must be obtained separately in accordance with their respective upstream licenses.
-- **Character Models**: Neither this repository nor the Release packages bundle any preset character `.blend` file. Import any open-source rig (e.g., [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0, [Quaternius](https://quaternius.com) CC0) or custom `.blend` / `.fbx` (CC4 / iClone 8 / Mixamo / Rigify) character inside **Retarget Studio**.
+- **Character Models**: Neither this repository nor the Release packages bundle any third-party private character `.blend` file. Import any open-source rig (e.g., [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0, [Quaternius](https://quaternius.com) CC0) or custom `.blend` / `.fbx` (CC4 / iClone 8 / Mixamo / Rigify) character inside **Retarget Studio**.
 
 ---
 

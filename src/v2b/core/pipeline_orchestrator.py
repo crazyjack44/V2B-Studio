@@ -776,6 +776,43 @@ class PipelineOrchestrator:
         failed_shots: list[dict] = []
         total_shots = len(specs)
 
+        def _persist_failed_shot_diagnostics(
+            shot_order: int,
+            shot_spec,
+            s_dir: Path,
+            err_payload: dict | None = None,
+        ) -> str | None:
+            saved_log_rel: str | None = None
+            src_log = s_dir / "prompthmr.log"
+            if src_log.is_file():
+                try:
+                    logs_dir = out_path / "failed_shots_logs"
+                    logs_dir.mkdir(parents=True, exist_ok=True)
+                    dst_log = logs_dir / f"{shot_order:02d}_{shot_spec.shot_id}_prompthmr.log"
+                    shutil.copyfile(src_log, dst_log)
+                    saved_log_rel = str(dst_log.relative_to(out_path)).replace("\\", "/")
+                except OSError:
+                    saved_log_rel = None
+            if err_payload is not None:
+                if saved_log_rel:
+                    err_payload["log_file"] = saved_log_rel
+                try:
+                    report = {
+                        "job_id": job_id,
+                        "source_video": str(src_path),
+                        "requested_shot_count": total_shots,
+                        "succeeded_shot_count": len(succeeded_shots),
+                        "failed_shot_count": len(failed_shots),
+                        "failed_shots": failed_shots,
+                    }
+                    (out_path / "failed_shots_report.json").write_text(
+                        json.dumps(report, indent=2, ensure_ascii=False),
+                        encoding="utf-8",
+                    )
+                except OSError:
+                    pass
+            return saved_log_rel
+
         with TemporaryDirectory(prefix=".shots-work-", dir=out_path) as shots_temp:
             shots_work = Path(shots_temp)
             for s_idx, spec in enumerate(specs):
@@ -838,10 +875,11 @@ class PipelineOrchestrator:
                         isolate_colmap_subprocess=isolate_colmap_subprocess,
                     )
                 except JobCancelledError:
+                    _persist_failed_shot_diagnostics(s_idx + 1, spec, shot_dir)
                     raise
                 except Exception as exc:
                     err_info = classify_pipeline_error(exc)
-                    failed_shots.append({
+                    failed_entry = {
                         "shot_id": spec.shot_id,
                         "shot_name": spec.name,
                         "order": s_idx + 1,
@@ -852,7 +890,9 @@ class PipelineOrchestrator:
                         "error_title": err_info.get("error_title", "镜头处理失败"),
                         "error": err_info.get("error", str(exc)),
                         "suggestions": err_info.get("suggestions", []),
-                    })
+                    }
+                    failed_shots.append(failed_entry)
+                    _persist_failed_shot_diagnostics(s_idx + 1, spec, shot_dir, failed_entry)
                     notify(f"{prefix} 处理失败已跳过（{err_info.get('error_title', '错误')}），继续下一镜头…", p_hi)
                     continue
 

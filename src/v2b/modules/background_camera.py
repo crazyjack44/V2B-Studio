@@ -993,8 +993,10 @@ def analyze_background_camera_motion(
     med_tracks = float(np.median(tracked_counts)) if tracked_counts else 0.0
 
     detected_mode = "moving"
+    classification_reason = "moving_parallax"
+    enough_pairs = valid_pairs >= max(2, (len(sampled_grays) - 1) // 2)
     if (
-        valid_pairs >= max(2, (len(sampled_grays) - 1) // 2)
+        enough_pairs
         and med_tracks >= 15
         and max_step_med < 1.0
         and total_flow_px < 4.5
@@ -1002,8 +1004,9 @@ def analyze_background_camera_motion(
         and total_rot_deg < 0.6
     ):
         detected_mode = "static"
+        classification_reason = "locked_static_background"
     elif (
-        valid_pairs >= max(2, (len(sampled_grays) - 1) // 2)
+        enough_pairs
         and med_tracks >= 20
         and total_rot_deg >= 1.5
         and total_flow_px >= 12.0
@@ -1012,9 +1015,26 @@ def analyze_background_camera_motion(
         and p90_rot_err <= 2.2
     ):
         detected_mode = "tripod_pan"
+        classification_reason = "pure_rotation_pan_tilt"
+    elif (
+        enough_pairs
+        and med_tracks >= 15
+        and max_step_med < 2.5
+        and total_flow_px < 15.0
+        and (from_first_med is None or from_first_med < 9.0)
+        and total_rot_deg < 1.2
+        and med_inlier >= 0.55
+        and med_rot_err <= 0.6
+    ):
+        # Near-static / micro-handheld / shallow-DOF dialogue shot with negligible 3D parallax:
+        # route directly to 3-DoF tripod rotation so fragile COLMAP cannot disconnect or invent
+        # fake nominal-speed camera translation on half-body static shots.
+        detected_mode = "tripod_pan"
+        classification_reason = "near_static_low_parallax"
 
     return {
         "detected_mode": detected_mode,
+        "classification_reason": classification_reason,
         "sampled_frames": len(sampled_grays),
         "valid_pairs": valid_pairs,
         "median_tracked_features": round(med_tracks, 1),

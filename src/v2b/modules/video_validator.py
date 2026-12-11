@@ -439,6 +439,18 @@ def classify_pipeline_error(exc_or_msg: Exception | str) -> dict[str, Any]:
             "raw_detail": raw,
         }
 
+    if "MISSING_BODY_MODEL_FILES" in raw or "smplx_neutral" in low or "smpl_neutral" in low or "smplx2smpl_joints" in low:
+        return {
+            "error_code": "MISSING_BODY_MODEL_FILES",
+            "error_title": "缺少必需的 SMPL / SMPL-X 人体模型文件",
+            "error": raw,
+            "suggestions": [
+                "前往「环境配置」将 PromptHMR 目录指向已包含 SMPLX_NEUTRAL.npz 与 SMPL_NEUTRAL.pkl 的完整目录。",
+                "若为新下载的权重目录，请将官网注册下载的 SMPLX_NEUTRAL.npz 与 SMPL_NEUTRAL.pkl 放入 data/body_models/ 对应子目录后重试。",
+            ],
+            "raw_detail": raw,
+        }
+
     if "prompthmr" in low or "pycolmap" in low:
         return {
             "error_code": "PROMPTHMR_ENV_MISSING",
