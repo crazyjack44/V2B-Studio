@@ -78,7 +78,8 @@ def _health_payload() -> dict[str, Any]:
     active = api_server.JOB_MANAGER.active()
     return {
         "status": "ok",
-        "version": "2.3.3",
+        "version": "2.3.4",
+        "engines": api_server.inspect_all_engines(),
         "gpu_profile": (
             f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)"
             if gpu["available"]
@@ -101,10 +102,11 @@ def _compact_manifest_summary(job_id: str, manifest: dict[str, Any]) -> dict[str
     cam = manifest.get("camera_track") or {}
     pose = manifest.get("character_pose") or {}
     actors = pose.get("actors") or []
-    shots = manifest.get("shots") or []
+    shots = (manifest.get("sequence_info") or {}).get("shots") or manifest.get("shots") or []
 
     summary: dict[str, Any] = {
         "job_id": job_id,
+        **_api().job_engines(manifest),
         "pipeline_mode": manifest.get("pipeline_mode", "single_shot"),
         "video_name": manifest.get("video_name") or Path(str(video_meta.get("video_path") or "")).name,
         "retarget_profile_id": manifest.get("retarget_profile_id"),
@@ -124,6 +126,7 @@ def _compact_manifest_summary(job_id: str, manifest: dict[str, Any]) -> dict[str
         summary["shots"] = [
             {
                 "shot_index": s.get("shot_index"),
+                "pose_engine": s.get("pose_engine"),
                 "start_frame": s.get("start_frame"),
                 "end_frame": s.get("end_frame"),
                 "status": s.get("status"),
@@ -151,7 +154,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
             title="V2B Studio MCP Server",
             description="Video-to-Blender 3D character animation, camera recovery & Retarget Studio",
             instructions=instructions,
-            version="2.3.3",
+            version="2.3.4",
         )
     else:  # pragma: no cover
         mcp = MCPServer(name=name, instructions=instructions)
@@ -247,10 +250,11 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
         auto_gravity_align: bool = True,
         keyframe_step: int = 15,
         solver_mode: Literal["fk", "ik_legs", "ik"] | None = None,
-        camera_mode: Literal["auto", "moving", "static"] = "auto",
+        camera_mode: Literal["auto", "tripod_pan", "moving", "static"] = "auto",
         ignore_shot_cut: bool = False,
         capture_mode: Literal["single", "multi"] = "single",
         max_humans: int = 1,
+        pose_engine: str = "prompthmr",
     ) -> dict[str, Any]:
         with redirect_stdout(sys.stderr):
             api_server = _api()
@@ -276,6 +280,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
             resolved_step = api_server.parse_keyframe_step(keyframe_step, default=15)
             resolved_solver = api_server.parse_solver_mode(solver_mode)
             resolved_camera = api_server.parse_camera_mode(camera_mode, default="auto")
+            engine = api_server.normalize_pose_engine(pose_engine)
             prompts = _normalize_prompts(person_prompts)
             clean_profile = (profile_id.strip() or None) if isinstance(profile_id, str) else None
             if clean_profile is not None and not _PROFILE_ID_RE.fullmatch(clean_profile):
@@ -295,6 +300,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
                     keyframe_step=resolved_step,
                     solver_mode=resolved_solver,
                     camera_mode=resolved_camera,
+                    pose_engine=engine,
                     job_id=job_id,
                     progress_callback=on_prog,
                     cancel_event=cancel_ev,
@@ -309,7 +315,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
         name="v2b_run_multi_shot_job",
         description=(
             "Submit an asynchronous multi-shot Video-to-Blender job for a local video using explicit shot segments "
-            "(each shot dict has start_frame, end_frame, and optional enabled / camera_mode / person_prompts). "
+            "(each shot dict has start_frame, end_frame, and optional enabled / pose_engine / camera_mode / person_prompts). "
             "Use v2b_preflight_video first to obtain default_shots."
         ),
     )
@@ -321,7 +327,8 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
         auto_gravity_align: bool = True,
         keyframe_step: int = 15,
         solver_mode: Literal["fk", "ik_legs", "ik"] | None = None,
-        camera_mode: Literal["auto", "moving", "static"] = "auto",
+        camera_mode: Literal["auto", "tripod_pan", "moving", "static"] = "auto",
+        pose_engine: str = "prompthmr",
     ) -> dict[str, Any]:
         with redirect_stdout(sys.stderr):
             api_server = _api()
@@ -344,6 +351,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
             resolved_step = api_server.parse_keyframe_step(keyframe_step, default=15)
             resolved_solver = api_server.parse_solver_mode(solver_mode)
             resolved_camera = api_server.parse_camera_mode(camera_mode, default="auto")
+            engine = api_server.normalize_pose_engine(pose_engine)
             prompts = _normalize_prompts(person_prompts)
             clean_profile = (profile_id.strip() or None) if isinstance(profile_id, str) else None
             if clean_profile is not None and not _PROFILE_ID_RE.fullmatch(clean_profile):
@@ -361,6 +369,7 @@ def create_mcp_server(name: str = "v2b-studio", *, allow_live_sync: bool = True)
                     keyframe_step=resolved_step,
                     solver_mode=resolved_solver,
                     camera_mode=resolved_camera,
+                    pose_engine=engine,
                     job_id=job_id,
                     progress_callback=on_prog,
                     cancel_event=cancel_ev,

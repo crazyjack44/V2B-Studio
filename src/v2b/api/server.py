@@ -38,6 +38,7 @@ from ..core.pipeline_orchestrator import PipelineOrchestrator, _find_blender_exe
 from ..modules.actor_picker import ActorDetectorUnavailable, detect_people_in_video_frame, normalize_selected_actors
 from ..modules.blender_live_link import install_live_link_addon, probe_live_blender, push_blend_to_live_blender
 from ..modules.background_camera import normalize_camera_mode
+from ..modules.pose_engines import inspect_all_engines, job_engines, normalize_pose_engine
 from ..modules.retarget_profile import default_rigify_profile
 from ..modules.retarget_studio_service import MAX_MODEL_UPLOAD_BYTES, RetargetStudioService
 from ..modules.video_slicer import build_default_shots_from_cuts, extract_filmstrip_thumbnails, parse_shot_plan
@@ -556,6 +557,7 @@ def _load_job_manifest(job_id: str) -> dict:
 
 def _with_job_paths(result: dict, output_dir: Path) -> dict:
     output_dir = output_dir.resolve()
+    result.update(job_engines(result))
     job_id = result["job_id"]
     blend = output_dir / "master_integrated.blend"
     result["output_dir"] = str(output_dir)
@@ -594,6 +596,7 @@ def _job_summary(job_id: str, manifest: dict, snapshot: dict, created_at: float)
     camera_mode = options.get("camera_mode")
     return {
         "job_id": job_id, "status": status, "created_at": created_at,
+        **job_engines(manifest),
         "video_name": manifest.get("video_name") or snapshot.get("video_name")
         or Path(video.get("video_path") or "").name,
         "run_mode": manifest.get("run_mode"),
@@ -608,6 +611,7 @@ def _job_summary(job_id: str, manifest: dict, snapshot: dict, created_at: float)
         "output_dir": str(output_dir.resolve()),
         "master_integrated_blend": str((output_dir / "master_integrated.blend").resolve()),
         "quality_summary": {
+            **job_engines(manifest),
             "camera_mode": camera_mode, "camera_method": camera.get("method"),
             "mean_reprojection_error_px": camera.get("mean_reprojection_error_px"),
             "actor_count": actor_count, "failed_shot_count": sequence.get("failed_shot_count", 0),
@@ -754,6 +758,7 @@ def execute_video_to_blender_job(
     keyframe_step: int = 15,
     solver_mode: str | None = None,
     camera_mode: str = "auto",
+    pose_engine: str = "prompthmr",
     job_id: str | None = None,
     progress_callback: Callable[[str, int, float], None] | None = None,
     cancel_event: Event | None = None,
@@ -809,6 +814,7 @@ def execute_video_to_blender_job(
             keyframe_step=parse_keyframe_step(keyframe_step),
             solver_mode=parse_solver_mode(solver_mode),
             camera_mode=parse_camera_mode(camera_mode),
+            pose_engine=normalize_pose_engine(pose_engine),
             cancel_event=cancel_event,
             isolate_colmap_subprocess=isolate_colmap_subprocess,
         )
@@ -825,6 +831,7 @@ def execute_multi_shot_job(
     keyframe_step: int = 15,
     solver_mode: str | None = None,
     camera_mode: str = "auto",
+    pose_engine: str = "prompthmr",
     job_id: str | None = None,
     progress_callback: Callable[[str, int, float], None] | None = None,
     cancel_event: Event | None = None,
@@ -853,6 +860,7 @@ def execute_multi_shot_job(
             keyframe_step=parse_keyframe_step(keyframe_step),
             solver_mode=parse_solver_mode(solver_mode),
             camera_mode=parse_camera_mode(camera_mode),
+            pose_engine=normalize_pose_engine(pose_engine),
             cancel_event=cancel_event,
             isolate_colmap_subprocess=isolate_colmap_subprocess,
             shot_runner=shot_runner,
@@ -888,6 +896,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
             "Content-Type", "Range", "X-V2B-Filename", "X-V2B-Video-Session-Id",
             "X-V2B-Selected-Actors", "X-V2B-Person-Prompts", "X-V2B-Retarget-Profile", "X-V2B-Auto-Gravity-Align",
             "X-V2B-Keyframe-Step", "X-V2B-Ignore-Shot-Cut", "X-V2B-Solver-Mode", "X-V2B-Camera-Mode",
+            "X-V2B-Pose-Engine",
         ]))
         self.end_headers()
 
@@ -1040,6 +1049,9 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 self._send_error(400, exc)
             return
 
+        if path == "/api/engines/status":
+            self._send_json(200, inspect_all_engines())
+            return
         if path == "/api/health":
             blender_exe = _find_blender_executable()
             gpu = _detect_gpu_profile()
@@ -1048,7 +1060,8 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "ok",
-                    "version": "2.3.3",
+                    "version": "2.3.4",
+                    "engines": inspect_all_engines(),
                     "gpu_profile": f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)" if gpu["available"]
                     else "CPU / 未检测到 CUDA GPU",
                     "gpu_info": gpu,
@@ -1309,6 +1322,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 "keyframe_step": parse_keyframe_step(self.headers.get("X-V2B-Keyframe-Step"), default=15),
                 "solver_mode": parse_solver_mode(self.headers.get("X-V2B-Solver-Mode")),
                 "camera_mode": parse_camera_mode(self.headers.get("X-V2B-Camera-Mode"), default="auto"),
+                "pose_engine": normalize_pose_engine(self.headers.get("X-V2B-Pose-Engine")),
                 "profile_id": (self.headers.get("X-V2B-Retarget-Profile") or "").strip() or None,
             }
             actor_header = self.headers.get("X-V2B-Selected-Actors")
@@ -1477,6 +1491,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                     "keyframe_step": parse_keyframe_step(req.get("keyframe_step"), default=15),
                     "solver_mode": parse_solver_mode(req.get("solver_mode")),
                     "camera_mode": parse_camera_mode(req.get("camera_mode"), default="auto"),
+                    "pose_engine": normalize_pose_engine(req.get("pose_engine")),
                     "profile_id": (str(req["profile_id"]).strip() or None) if req.get("profile_id") else None,
                 }
                 raw_prompts = req.get("person_prompts")
@@ -1734,7 +1749,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
             weights_root = resolve_weights_root(REPO_ROOT, DATA_DIR)
             self._send_json(200, {"weights": inspect_weights_status(weights_root), "download": snap})
             return
-        if parsed.path == "/api/jobs/run-shots":
+        if parsed.path in ("/api/jobs/run-shots", "/api/jobs/multi-shot"):
             self._process_run_shots()
             return
         if parsed.path == "/api/jobs/upload":
@@ -1747,6 +1762,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 keyframe_step = parse_keyframe_step(req.get("keyframe_step"), default=15)
                 solver_mode = parse_solver_mode(req.get("solver_mode"))
                 camera_mode = parse_camera_mode(req.get("camera_mode"), default="auto")
+                pose_engine = normalize_pose_engine(req.get("pose_engine"))
                 sliding_window = int(req.get("sliding_window_size", 64))
                 max_humans = int(req.get("max_humans", 3))
             except (ValueError, TypeError) as exc:
@@ -1770,6 +1786,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                     keyframe_step=keyframe_step,
                     solver_mode=solver_mode,
                     camera_mode=camera_mode,
+                    pose_engine=pose_engine,
                     job_id=job_id,
                     progress_callback=on_prog,
                     cancel_event=cancel_ev,
@@ -1814,6 +1831,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                     keyframe_step=keyframe_step,
                     solver_mode=solver_mode,
                     camera_mode=camera_mode,
+                    pose_engine=normalize_pose_engine(req.get("pose_engine")),
                 )
             except (ValueError, FileNotFoundError) as exc:
                 self._send_error(400, exc)

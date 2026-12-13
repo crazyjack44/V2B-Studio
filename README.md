@@ -21,8 +21,8 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v2.3.3-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)
+[![Release](https://img.shields.io/badge/Release-v2.3.4-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
@@ -32,7 +32,7 @@
 
 <br />
 
-[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [v2.3.3 更新亮点](#-v233-更新亮点) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议) · [赞赏支持](#-赞赏支持)
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [v2.3.4 更新亮点](#-v234-更新亮点) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议) · [赞赏支持](#-赞赏支持)
 
 </div>
 
@@ -56,17 +56,20 @@
 
 ## 📦 下载安装
 
-本仓库在 **[Releases (v2.3.3)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用（默认将下载的权重、环境与工程数据存放在程序同级 `data/` 目录）：
+本仓库在 **[Releases (v2.3.4)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用（默认将下载的权重、环境与工程数据存放在程序同级 `data/` 目录）：
 
 | 发布文件 | 类型 | 说明 |
 | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.3.3.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.3/V2B-Studio-Setup-2.3.3.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录并自动创建快捷方式 |
-| [**`V2B-Studio-2.3.3-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.3/V2B-Studio-2.3.3-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
+| [**`V2B-Studio-Setup-2.3.4.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-Setup-2.3.4.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录并自动创建快捷方式 |
+| [**`V2B-Studio-2.3.4-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-2.3.4-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
 | [**Bilibili 宣传片 (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | 在线宣传片 | 前往 B 站在线观看完整演示视频（另提供 [MP4 原片下载](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)） |
 
 ---
 
-## 🆕 v2.3.3 更新亮点
+## 🆕 v2.3.4 更新亮点
+
+- **⚡ 修复 `xformers` 冲突与 RTX 50 系 SDPA 回退崩溃（v2.3.4）**：修复 Windows / CUDA 12.8 环境下因残缺或不兼容 `xformers` 导致的 `cannot import name 'memory_efficient_attention' / 'unbind'` 报错以及 Blackwell（RTX 50 系）导入顺序缺陷；SDPA 兼容层补齐 `memory_efficient_attention` 与 `unbind` 并在导入 PromptHMR 前主动校验接管，一键配置改为默认直接使用 PyTorch 原生 CUDA SDPA（老用户一键升级即可免重装修复）。
+- **🚀 新增可选 FlowHMR 双推理引擎（v2.3.4）**：完整保留 PromptHMR 为默认引擎，同时新增独立子进程隔离的 **FlowHMR** 可选高精度推理引擎，支持全局切换及步骤 2 按镜头独立指定引擎并统一汇入多镜头 `master_integrated.blend`。
 
 - **🦶 P0 动作稳定化管线（减滑步 / 降抖动 / 防穿地）（v2.3.3）**：新增 `motion_stabilizer.py`，集成 One-Euro 滤波（根节点位移 + SO(3) SLERP 关节旋转）、静机深度与视线射线稳定、速度/高度双判据脚部触地检测、带缓入缓出的支撑脚锁定及地面防穿透约束；打通跟踪置信度导出与 Blender 侧脚锁 IK 精修，显著改善滑步与高频抖动。
 - **🎞️ 多镜头整合工程默认 Video Editing 预览界面（v2.3.3）**：多镜头导出的 `master_integrated.blend` 保持 `Master_Sequence` 为默认激活场景，自动将默认工作区切为 `Video Editing`（`SEQUENCER_PREVIEW` 实时预览 + `SCENES` 大纲视图 + VSE 片段显式绑定相机），并保留一份 3D `Layout` 工作区方便切入单镜头编辑，彻底解决双击打开看似“空工程”的困惑。

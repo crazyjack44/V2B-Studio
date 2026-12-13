@@ -9,6 +9,7 @@ src/v2b/core/pipeline_orchestrator.py
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import shlex
@@ -34,6 +35,7 @@ from .contracts import (
     SemanticRole,
     StageTelemetry,
 )
+from ..modules.pose_engines import ENGINE_NAMES, inference_runner, normalize_pose_engine
 
 
 class BlenderExportError(RuntimeError):
@@ -278,7 +280,7 @@ def can_rebake_manifest(source_dir: Path, manifest: dict) -> bool:
                 return False
             if ref := item.get("source_video_ref"):
                 _rebake_reference(source_dir, ref)
-            elif shots or manifest.get("run_mode") in {"prompthmr_image_colmap", "multi_shot_sequence"}:
+            elif shots or manifest.get("run_mode") in {"prompthmr_image_colmap", "flowhmr", "multi_shot_sequence"}:
                 return False
     except (OSError, TypeError, ValueError):
         return False
@@ -414,6 +416,7 @@ class PipelineOrchestrator:
         keyframe_step: int = 15,
         solver_mode: str | None = None,
         camera_mode: str = "auto",
+        pose_engine: str = "prompthmr",
         cancel_event: threading.Event | None = None,
         isolate_colmap_subprocess: bool = False,
     ) -> PipelineManifest:
@@ -428,6 +431,7 @@ class PipelineOrchestrator:
         if not 1 <= step <= 60:
             raise ValueError("keyframe_step must be an integer between 1 and 60")
         norm_cam_mode = normalize_camera_mode(camera_mode, default="auto")
+        norm_pose_engine = normalize_pose_engine(pose_engine)
         norm_solver: str | None = None
         if solver_mode is not None and str(solver_mode).strip():
             raw_mode = str(solver_mode).strip().lower()
@@ -441,6 +445,7 @@ class PipelineOrchestrator:
             "auto_gravity_align": gravity_align,
             "keyframe_step": step,
             "camera_mode": norm_cam_mode,
+            "pose_engine": norm_pose_engine,
         }
         if norm_solver is not None:
             export_options["solver_mode"] = norm_solver
@@ -458,6 +463,8 @@ class PipelineOrchestrator:
 
         def _format_camera_engine_label(recon_info: dict) -> str:
             method = str(recon_info.get("method") or "")
+            if method.startswith("flowhmr_"):
+                return f"FlowHMR · {method[8:]}"
             if method == "static_tripod":
                 return "固定机位零耗时校准（跳过 COLMAP + 深度防抖/锁地）"
             if method == "tripod_pure_rotation":
@@ -468,10 +475,11 @@ class PipelineOrchestrator:
         source_video_ref = None
         if infer_video or prediction_dir is not None:
             if infer_video:
-                from ..modules.prompthmr_video import run_video_inference
-
-                run_mode = "prompthmr_image_colmap"
-                notify("阶段 1/3 · 启动 YOLO + ByteTrack 与 PromptHMR 3D 推理…", 5)
+                run_video_inference = inference_runner(norm_pose_engine)
+                is_flow = norm_pose_engine == "flowhmr"
+                run_mode = "flowhmr" if is_flow else "prompthmr_image_colmap"
+                model = "FlowHMR" if is_flow else "YOLO + ByteTrack + PromptHMR"
+                notify(f"阶段 1/3 · 启动 {model} 3D 推理…", 5)
                 video_meta, camera_track, char_pose = run_video_inference(
                     Path(video_path), out_path, lambda: notify("阶段 2/3 · 准备背景运镜求解与轨迹对齐…", 52),
                     person_prompts=person_prompts,
@@ -490,10 +498,10 @@ class PipelineOrchestrator:
                 telemetry_log.append(StageTelemetry(
                     stage_name="Stage1_HumanPoseInference",
                     agent_tier=AgentTier.L2_CORE.value,
-                    owner_model=f"YOLO + ByteTrack + PromptHMR ({inf.get('gpu', 'CUDA')})",
+                    owner_model=f"{model} ({inf.get('gpu', 'CUDA')})",
                     peak_vram_mb=peak_vram,
                     vram_after_purge_mb=0.0,
-                    duration_ms=round(float(timings.get("prompthmr_duration_ms", 0.0)), 2),
+                    duration_ms=round(float(timings.get(f"{norm_pose_engine}_duration_ms", 0.0)), 2),
                 ))
                 telemetry_log.append(StageTelemetry(
                     stage_name="Stage2_BackgroundCameraSfM",
@@ -501,7 +509,7 @@ class PipelineOrchestrator:
                     owner_model=_format_camera_engine_label(recon),
                     peak_vram_mb=0.0,
                     vram_after_purge_mb=0.0,
-                    duration_ms=round(float(timings.get("colmap_duration_ms", 0.0)), 2),
+                    duration_ms=round(float(timings.get("cache_load_duration_ms" if is_flow else "colmap_duration_ms", 0.0)), 2),
                 ))
             else:
                 from ..modules.prompthmr_cache import load_cached_motion
@@ -612,6 +620,7 @@ class PipelineOrchestrator:
         keyframe_step: int = 15,
         solver_mode: str | None = None,
         camera_mode: str = "auto",
+        pose_engine: str = "prompthmr",
         cancel_event: threading.Event | None = None,
         isolate_colmap_subprocess: bool = False,
         shot_runner: Callable[..., tuple] | None = None,
@@ -645,6 +654,7 @@ class PipelineOrchestrator:
         if not 1 <= step <= 60:
             raise ValueError("keyframe_step must be an integer between 1 and 60")
         norm_cam_mode = normalize_camera_mode(camera_mode, default="auto")
+        norm_pose_engine = normalize_pose_engine(pose_engine)
         norm_solver: str | None = None
         if solver_mode is not None and str(solver_mode).strip():
             raw_m = str(solver_mode).strip().lower()
@@ -684,6 +694,7 @@ class PipelineOrchestrator:
         if len(specs) == 1 and shot_runner is None:
             only = specs[0]
             eff_cam = only.camera_mode or norm_cam_mode
+            eff_engine = only.pose_engine or norm_pose_engine
             eff_grav = only.auto_gravity_align if only.auto_gravity_align is not None else bool(auto_gravity_align)
             eff_prompts = only.person_prompts if only.person_prompts is not None else person_prompts
             is_full_clip = (only.start_frame == 0 and only.end_frame == src_total_frames - 1)
@@ -720,6 +731,7 @@ class PipelineOrchestrator:
                     keyframe_step=step,
                     solver_mode=norm_solver,
                     camera_mode=eff_cam,
+                    pose_engine=eff_engine,
                     cancel_event=cancel_event,
                     isolate_colmap_subprocess=isolate_colmap_subprocess,
                 )
@@ -734,6 +746,7 @@ class PipelineOrchestrator:
                 "shots": [{
                     "shot_id": only.shot_id,
                     "shot_name": only.name,
+                    "pose_engine": eff_engine,
                     "status": "ok",
                     "source_start_frame": eff_start,
                     "source_end_frame": eff_end,
@@ -757,14 +770,19 @@ class PipelineOrchestrator:
             return res
 
         # Multi-shot sequential execution with per-shot failure skipping
-        if shot_runner is None:
-            from ..modules.prompthmr_video import run_video_inference
-            runner = run_video_inference
-        else:
-            runner = shot_runner
+        pass_engine = False
+        if shot_runner is not None:
+            try:
+                params = inspect.signature(shot_runner).parameters.values()
+                pass_engine = any(p.kind == p.VAR_KEYWORD or
+                                  (p.name == "pose_engine" and p.kind != p.POSITIONAL_ONLY) for p in params)
+            except (TypeError, ValueError):
+                pass
 
         def _format_cam_label(recon_info: dict) -> str:
             method = str(recon_info.get("method") or "")
+            if method.startswith("flowhmr_"):
+                return method[8:]
             if method == "static_tripod":
                 return "固定机位（跳过 COLMAP）"
             if method == "tripod_pure_rotation":
@@ -783,16 +801,17 @@ class PipelineOrchestrator:
             err_payload: dict | None = None,
         ) -> str | None:
             saved_log_rel: str | None = None
-            src_log = s_dir / "prompthmr.log"
-            if src_log.is_file():
+            for src_log in (s_dir / "prompthmr.log", s_dir / "flowhmr.log"):
+                if not src_log.is_file():
+                    continue
                 try:
                     logs_dir = out_path / "failed_shots_logs"
                     logs_dir.mkdir(parents=True, exist_ok=True)
-                    dst_log = logs_dir / f"{shot_order:02d}_{shot_spec.shot_id}_prompthmr.log"
+                    dst_log = logs_dir / f"{shot_order:02d}_{shot_spec.shot_id}_{src_log.name}"
                     shutil.copyfile(src_log, dst_log)
                     saved_log_rel = str(dst_log.relative_to(out_path)).replace("\\", "/")
                 except OSError:
-                    saved_log_rel = None
+                    continue
             if err_payload is not None:
                 if saved_log_rel:
                     err_payload["log_file"] = saved_log_rel
@@ -830,6 +849,7 @@ class PipelineOrchestrator:
                 clip_path = shot_dir / ref_filename
 
                 eff_cam = spec.camera_mode or norm_cam_mode
+                eff_engine = spec.pose_engine or norm_pose_engine
                 eff_grav = spec.auto_gravity_align if spec.auto_gravity_align is not None else bool(auto_gravity_align)
                 eff_prompts = spec.person_prompts if spec.person_prompts is not None else person_prompts
 
@@ -861,11 +881,13 @@ class PipelineOrchestrator:
                     if cancel_event is not None and cancel_event.is_set():
                         raise JobCancelledError("任务已被用户取消。")
 
+                    runner = shot_runner if shot_runner is not None else inference_runner(eff_engine)
                     vmeta, ctrack, cpose = runner(
                         clip_path,
                         shot_dir,
                         lambda: _shot_prog("准备背景运镜求解…", 52),
                         person_prompts=eff_prompts,
+                        **({"pose_engine": eff_engine} if pass_engine else {}),
                         **local_selection(spec, eff_start_frame, eff_end_frame),
                         auto_gravity_align=eff_grav,
                         keyframe_step=step,
@@ -882,6 +904,7 @@ class PipelineOrchestrator:
                     failed_entry = {
                         "shot_id": spec.shot_id,
                         "shot_name": spec.name,
+                        "pose_engine": eff_engine,
                         "order": s_idx + 1,
                         "start_frame": spec.start_frame,
                         "end_frame": spec.end_frame,
@@ -905,12 +928,12 @@ class PipelineOrchestrator:
                 telemetry_log.append(StageTelemetry(
                     stage_name=f"{spec.name} · 姿态与运镜",
                     agent_tier=AgentTier.L2_CORE.value,
-                    owner_model=f"PromptHMR + {_format_cam_label(recon)}",
+                    owner_model=f"{ENGINE_NAMES[eff_engine]} + {_format_cam_label(recon)}",
                     peak_vram_mb=peak_vram,
                     vram_after_purge_mb=0.0,
                     duration_ms=round(
-                        float(timings.get("prompthmr_duration_ms", 0.0))
-                        + float(timings.get("colmap_duration_ms", 0.0)),
+                        float(timings.get(f"{eff_engine}_duration_ms", 0.0))
+                        + float(timings.get("cache_load_duration_ms" if eff_engine == "flowhmr" else "colmap_duration_ms", 0.0)),
                         2,
                     ),
                 ))
@@ -918,6 +941,7 @@ class PipelineOrchestrator:
                 succeeded_shots.append({
                     "shot_id": spec.shot_id,
                     "shot_name": spec.name,
+                    "pose_engine": eff_engine,
                     "source_start_frame": eff_start_frame,
                     "source_end_frame": eff_end_frame,
                     "boundary_trim": boundary_trim,
@@ -943,6 +967,7 @@ class PipelineOrchestrator:
                 "auto_gravity_align": bool(auto_gravity_align),
                 "keyframe_step": step,
                 "camera_mode": norm_cam_mode,
+                "pose_engine": norm_pose_engine,
                 "is_multi_shot": len(succeeded_shots) >= 2,
                 "shot_count": len(succeeded_shots),
             }
@@ -958,6 +983,7 @@ class PipelineOrchestrator:
                 {
                     "shot_id": s["shot_id"],
                     "shot_name": s["shot_name"],
+                    "pose_engine": s["pose_engine"],
                     "source_video_ref": s["source_video_ref"],
                     "video_meta": s["video_meta"],
                     "camera_track": s["camera_track"],
@@ -972,7 +998,7 @@ class PipelineOrchestrator:
                     **blender_shots[0],
                     "job_id": job_id,
                     "hardware": asdict(self.hardware),
-                    "run_mode": "prompthmr_image_colmap",
+                    "run_mode": "flowhmr" if blender_shots[0]["pose_engine"] == "flowhmr" else "prompthmr_image_colmap",
                     "character_template_path": str(character_template) if character_template else None,
                     "retarget_profile_path": str(retarget_profile) if retarget_profile else None,
                 }
@@ -1007,6 +1033,7 @@ class PipelineOrchestrator:
             seq_shots.append({
                 "shot_id": s["shot_id"],
                 "shot_name": s["shot_name"],
+                "pose_engine": s["pose_engine"],
                 "status": "ok",
                 "source_start_frame": s["source_start_frame"],
                 "source_end_frame": s["source_end_frame"],
@@ -1046,7 +1073,7 @@ class PipelineOrchestrator:
             "scene_blockout": first_s["scene_blockout"],
             "assets": asdict(asset_bundle),
             "telemetry": [asdict(t) for t in telemetry_log],
-            "run_mode": "multi_shot_sequence" if len(succeeded_shots) >= 2 else "prompthmr_image_colmap",
+            "run_mode": prelim_manifest["run_mode"],
             "source_video_ref": first_s["source_video_ref"],
             "export_options": export_options,
             "sequence_info": {

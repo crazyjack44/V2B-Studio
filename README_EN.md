@@ -21,8 +21,8 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v2.3.3-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)
+[![Release](https://img.shields.io/badge/Release-v2.3.4-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
@@ -32,7 +32,7 @@
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.3](#-whats-new-in-v233) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
+[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.4](#-whats-new-in-v234) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
 
 </div>
 
@@ -56,17 +56,20 @@
 
 ## 📦 Download
 
-Pre-built Windows x64 desktop packages are published directly in **[Releases (v2.3.3)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.3)** (by default storing downloaded weights, runtimes, and outputs in `./data` next to the executable):
+Pre-built Windows x64 desktop packages are published directly in **[Releases (v2.3.4)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)** (by default storing downloaded weights, runtimes, and outputs in `./data` next to the executable):
 
 | Asset | Type | Notes |
 | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.3.3.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.3/V2B-Studio-Setup-2.3.3.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
-| [**`V2B-Studio-2.3.3-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.3/V2B-Studio-2.3.3-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
+| [**`V2B-Studio-Setup-2.3.4.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-Setup-2.3.4.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
+| [**`V2B-Studio-2.3.4-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-2.3.4-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
 | [**Bilibili Promo (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | Online Promo Video | Watch the full HD showcase on Bilibili ([Direct MP4 Download](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)) |
 
 ---
 
-## 🆕 What's New in v2.3.3
+## 🆕 What's New in v2.3.4
+
+- **⚡ Fix `xformers` Import Crash & RTX 50-Series SDPA Fallback Ordering (v2.3.4)**: Resolved `ImportError: cannot import name 'memory_efficient_attention' / 'unbind' from 'xformers.ops'` on Windows / CUDA 12.8 environments with mismatched `xformers` wheels, moved SDPA shim setup ahead of all PromptHMR imports (including Blackwell SM 12.x), added runtime CUDA verification, and switched one-click setup to use PyTorch native CUDA SDPA directly (existing users can fix it in one click via in-app update without reinstalling environments).
+- **🚀 Optional FlowHMR Dual Pose Engine (v2.3.4)**: Retains PromptHMR as the default engine while adding an isolated optional **FlowHMR** engine with global and per-shot engine routing seamlessly unified into multi-shot `master_integrated.blend` exports.
 
 - **🦶 P0 Motion Stabilization Pipeline (Anti-Foot-Slide, De-Jitter & Floor Clamp) (v2.3.3)**: Added `motion_stabilizer.py` combining One-Euro filtering (root translation + SO(3) SLERP joint rotations), static-camera depth/ray stabilization, dual velocity/height foot-contact detection, eased stance-foot locking, anti-penetration floor clamping, tracking confidence propagation, and Blender-side foot-lock IK polish.
 - **🎞️ Default Video Editing Workspace for Multi-Shot Projects (v2.3.3)**: Multi-shot `master_integrated.blend` keeps `Master_Sequence` as the active default scene while automatically opening in the `Video Editing` workspace (`SEQUENCER_PREVIEW`, `SCENES` Outliner, and explicit `scene_camera` bindings on VSE strips) alongside a preserved 3D `Layout` workspace—eliminating the confusing "empty 3D viewport" on initial open.

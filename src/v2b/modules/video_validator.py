@@ -329,6 +329,21 @@ def classify_pipeline_error(exc_or_msg: Exception | str) -> dict[str, Any]:
         return dict(error_code="ACTOR_DETECTOR_UNAVAILABLE", error_title="人物检测器未就绪",
                     error=raw, suggestions=["可清除筛选并继续全员自动追踪。"], raw_detail=raw)
 
+    if "flowhmr" in low:
+        if any(token in low for token in ("out of memory", "outofmemory", "flowhmr_oom", "cuda oom")):
+            return dict(error_code="FLOWHMR_OOM", error_title="FlowHMR 显存不足", error=raw,
+                        suggestions=["8 GB 显卡请降低 sam_chunk_size（V2B_FLOWHMR_SAM_CHUNK_SIZE=8 或 4）。",
+                                     "设置 V2B_FLOWHMR_CAMERA_BACKEND=simplevo，或切回 PromptHMR。"], raw_detail=raw)
+        if "flowhmr_env_missing" in low or "no module named" in low or "importerror" in low:
+            return dict(error_code="FLOWHMR_ENV_MISSING", error_title="FlowHMR 环境未就绪", error=raw,
+                        suggestions=["请在环境向导选择 FlowHMR 仓库和独立 CUDA 环境，检查 V2B_FLOWHMR_ROOT 与 V2B_FLOWHMR_PYTHON。",
+                                     "也可切回默认 PromptHMR。"], raw_detail=raw)
+        if any(token in low for token in ("flowhmr_weights_missing", "missing weights", "weights missing",
+                                          ".ckpt", "smplh", "smpl-h", "sam-3d-body", "safetensors")):
+            return dict(error_code="FLOWHMR_WEIGHTS_MISSING", error_title="FlowHMR 缺少模型文件", error=raw,
+                        suggestions=["检查主权重和 config.yml，申请 SAM 3D Body 的 Hugging Face (HF) 授权并安装 SMPL-H 模型。",
+                                     "核对检测器与相机权重，或改用 simplevo。"], raw_detail=raw)
+
     if "non-single-shot" in low or "非同一镜头" in raw or "切镜" in raw:
         return {
             "error_code": "MULTI_SHOT_DETECTED",

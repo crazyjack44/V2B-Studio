@@ -14,6 +14,7 @@ from typing import Any
 
 from .actor_picker import normalize_selected_actors
 from .background_camera import normalize_camera_mode
+from .pose_engines import normalize_pose_engine
 from .video_validator import MIN_VIDEO_FRAMES
 
 MIN_SHOT_FRAMES = MIN_VIDEO_FRAMES
@@ -31,6 +32,7 @@ class ShotSpec:
     auto_gravity_align: bool | None = None
     person_prompts: tuple[str, ...] | None = None
     selected_actors: list[dict[str, Any]] | None = None
+    pose_engine: str | None = None
 
     @property
     def frame_count(self) -> int:
@@ -46,6 +48,7 @@ class ShotSpec:
             "frame_count": self.frame_count,
             "enabled": self.enabled,
             "camera_mode": self.camera_mode,
+            "pose_engine": self.pose_engine,
             "auto_gravity_align": self.auto_gravity_align,
             "person_prompts": list(self.person_prompts) if self.person_prompts is not None else None,
         }
@@ -147,6 +150,7 @@ def parse_shot_plan(
                 end_frame=end_f,
                 enabled=True,
                 camera_mode=cam_override,
+                pose_engine=normalize_pose_engine(item.get("pose_engine"), allow_inherit=True),
                 auto_gravity_align=grav_override,
                 person_prompts=prompts_override,
                 selected_actors=normalize_selected_actors(item.get("selected_actors")),
@@ -195,6 +199,7 @@ def build_default_shots_from_cuts(
             "frame_count": ef - sf + 1,
             "enabled": True,
             "camera_mode": None,
+            "pose_engine": None,
             "auto_gravity_align": None,
             "person_prompts": None,
         })

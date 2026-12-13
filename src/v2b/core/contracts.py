@@ -34,6 +34,7 @@ class PoseEngineType(str, Enum):
     HUMAN3R_FP16 = "Human3R-FP16"
     GVHMR_FP16 = "GVHMR-FP16"  # 遗留兼容标识
     PROMPTHMR = "PromptHMR"
+    FLOWHMR = "FlowHMR"
 
 
 class PrimitiveShape(str, Enum):
