@@ -1060,7 +1060,7 @@ class V2BRequestHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "status": "ok",
-                    "version": "2.3.4",
+                    "version": "2.3.9",
                     "engines": inspect_all_engines(),
                     "gpu_profile": f"{gpu['name']} ({gpu['total_vram_mb']} MB VRAM)" if gpu["available"]
                     else "CPU / 未检测到 CUDA GPU",

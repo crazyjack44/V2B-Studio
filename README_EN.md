@@ -13,7 +13,7 @@
 
 **V2B-Studio**
 
-*Convert movie, TV, and short-form video clips directly into editable Blender character clay animations, retargeted rigs, and recovered camera tracks — featuring P0 motion stabilization, Click-to-Pick Actor selection, Blender Live Link hot sync, native CC4/iClone 8 rig support, offline local GPU inference, and MCP Server*
+*Convert movie, TV, and short-form video clips directly into editable Blender character clay animations, retargeted rigs, and recovered camera tracks — featuring P0 motion stabilization, PromptHMR / FlowHMR dual pose engines, Click-to-Pick Actor selection, Blender Live Link hot sync, native CC4/iClone 8 rig support, offline local GPU inference, and MCP Server*
 
 <br />
 
@@ -21,8 +21,8 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v2.3.4-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
+[![Release](https://img.shields.io/badge/Release-v2.3.9-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.9)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.9)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
@@ -32,7 +32,7 @@
 
 <br />
 
-[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.4](#-whats-new-in-v234) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
+[Promo Video](#-promo-video) · [Download](#-download) · [What's New in v2.3.9](#-whats-new-in-v239) · [Model Weights](#-model-weights) · [MCP Server](#-mcp-server-integration) · [Key Features](#-key-features) · [Source Structure](#-source-structure-src) · [Requirements](#-system-requirements) · [License](#-license) · [Support](#-support-the-project)
 
 </div>
 
@@ -56,21 +56,23 @@
 
 ## 📦 Download
 
-Pre-built Windows x64 desktop packages are published directly in **[Releases (v2.3.4)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)** (by default storing downloaded weights, runtimes, and outputs in `./data` next to the executable):
+Pre-built Windows x64 desktop packages are published directly in **[Releases (v2.3.9)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.9)** (by default storing downloaded weights, runtimes, and outputs in `./data` next to the executable):
 
 | Asset | Type | Notes |
 | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.3.4.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-Setup-2.3.4.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection and shortcuts |
-| [**`V2B-Studio-2.3.4-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-2.3.4-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
+| [**`V2B-Studio-Setup-2.3.9.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.9/V2B-Studio-Setup-2.3.9.exe) | Installer (Recommended) | Standard Windows x64 NSIS installer with custom directory selection, atomic `data/` preservation on upgrade, and shortcuts |
+| [**`V2B-Studio-2.3.9-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.9/V2B-Studio-2.3.9-win-x64-portable.zip) | Portable Archive | Extract to an **ASCII-only path** and launch `V2B Studio.exe` directly |
 | [**Bilibili Promo (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | Online Promo Video | Watch the full HD showcase on Bilibili ([Direct MP4 Download](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)) |
 
 ---
 
-## 🆕 What's New in v2.3.4
+## 🆕 What's New in v2.3.9
+
+- **🧩 Zero-Install `chumpy` Compatibility (v2.3.9)**: Improved legacy `SMPL_NEUTRAL.pkl` loading so official SMPL `.pkl` files work out of the box without installing legacy `chumpy`.
+- **🔄 Reliable Windows Self-Updater & NSIS `data/` Protection (v2.3.7)**: Fixed updater script launch handshake, NSIS `/D=` space-path truncation, atomic `data/` preservation across upgrades, and post-update `app.asar` version verification.
 
 - **⚡ Fix `xformers` Import Crash & RTX 50-Series SDPA Fallback Ordering (v2.3.4)**: Resolved `ImportError: cannot import name 'memory_efficient_attention' / 'unbind' from 'xformers.ops'` on Windows / CUDA 12.8 environments with mismatched `xformers` wheels, moved SDPA shim setup ahead of all PromptHMR imports (including Blackwell SM 12.x), added runtime CUDA verification, and switched one-click setup to use PyTorch native CUDA SDPA directly (existing users can fix it in one click via in-app update without reinstalling environments).
 - **🚀 Optional FlowHMR Dual Pose Engine (v2.3.4)**: Retains PromptHMR as the default engine while adding an isolated optional **FlowHMR** engine with global and per-shot engine routing seamlessly unified into multi-shot `master_integrated.blend` exports.
-
 - **🦶 P0 Motion Stabilization Pipeline (Anti-Foot-Slide, De-Jitter & Floor Clamp) (v2.3.3)**: Added `motion_stabilizer.py` combining One-Euro filtering (root translation + SO(3) SLERP joint rotations), static-camera depth/ray stabilization, dual velocity/height foot-contact detection, eased stance-foot locking, anti-penetration floor clamping, tracking confidence propagation, and Blender-side foot-lock IK polish.
 - **🎞️ Default Video Editing Workspace for Multi-Shot Projects (v2.3.3)**: Multi-shot `master_integrated.blend` keeps `Master_Sequence` as the active default scene while automatically opening in the `Video Editing` workspace (`SEQUENCER_PREVIEW`, `SCENES` Outliner, and explicit `scene_camera` bindings on VSE strips) alongside a preserved 3D `Layout` workspace—eliminating the confusing "empty 3D viewport" on initial open.
 - **📦 Offline PromptHMR Patching & Diagnostics (v2.3.3)**: Automatically patches PromptHMR source files to run offline without HuggingFace/OpenCLIP downloads, extracts `smplx2smpl_joints.npy` directly from `checkpoint.ckpt`, adds structured `MISSING_BODY_MODEL_FILES` error reporting, and persists `failed_shots_logs/` and `failed_shots_report.json` before multi-shot temp cleanup.
@@ -125,7 +127,7 @@ See [docs/MCP_SETUP_GUIDE.md](docs/MCP_SETUP_GUIDE.md) for the full reference of
 ## ✨ Key Features
 
 - **🎞️ Multi-Shot Video Slicer & Click-to-Pick Actor**: Automatic shot-cut detection, timeline trimming, and interactive canvas actor selection to remove bystanders; each shot reconstructs its own coherent world coordinate system.
-- **🧍 Multi-Person Tracking, 3D Human Recovery & P0 Motion Stabilization**: Combines person detection, ByteTrack identity tracking, offline PromptHMR pose estimation, and One-Euro / foot-contact locking post-processing with per-actor text prompts, occlusion stitching, and native PyTorch SDPA fallback.
+- **🧍 Multi-Person Tracking, Dual-Engine 3D Human Recovery & P0 Motion Stabilization**: Supports default PromptHMR and optional FlowHMR pose engines (global & per-shot routing), combining person detection, ByteTrack identity tracking, and One-Euro / foot-contact locking post-processing with per-actor text prompts, occlusion stitching, and native PyTorch SDPA fallback.
 - **🎥 Background-Masked Camera Recovery**: Masks out moving foreground actors and recovers true camera motion and focal length via sparse COLMAP background reconstruction and near-static tripod routing aligned with the actors and reference ground plane.
 - **🦴 Retarget Studio**: Supports Rigify, Reallusion CC4/iClone 8, Mixamo, `UE5-Blender-Rig`, `Quaternius`, and custom `.blend` / `.fbx` characters with auto bone mapping, pure-IK / FK-IK switching, multi-angle Test Yaw previews, orientation diagnostics, and fast re-baking.
 - **⚡ Blender Live Link & Editable Export**: Hot-sync exported assets directly into a running Blender instance, or open standalone `master_integrated.blend` projects (opening multi-shot edits directly into the Video Editing workspace) containing character animations, recovered cameras, reference floors, and source video backdrops.
@@ -151,6 +153,9 @@ src/v2b/
     ├── actor_picker.py         # Single-frame CPU person detection cache & track matching
     ├── blender_live_link.py    # Blender Live Link probe, hot sync & one-click add-on installer
     ├── motion_stabilizer.py    # P0 motion stabilization (One-Euro filter, foot-contact lock, floor clamp)
+    ├── pose_engines.py         # PromptHMR / FlowHMR dual-engine registry, routing & health checks
+    ├── flowhmr_cache.py        # FlowHMR prediction cache loader & coordinate conversion
+    ├── flowhmr_video.py        # FlowHMR isolated subprocess inference wrapper
     ├── video_validator.py      # Input MP4 format validation & structured error classification
     ├── video_slicer.py         # Multi-shot cut detection & clip slicing
     ├── weights_downloader.py   # PromptHMR inspection, offline patching, joint extraction & mirror downloads
@@ -174,7 +179,7 @@ src/v2b/
 - **OS**: Windows 10 / 11 (64-bit)
 - **GPU**: NVIDIA RTX GPU recommended (8GB+ VRAM with CUDA; RTX 50-series / CUDA 12.8 supported)
 - **Blender**: **Blender 4.5+** recommended (verified round-trip on Blender 5.3)
-- **First-Launch Setup**: The built-in setup wizard validates all 15 PromptHMR / ByteTrack dependencies and guides you through configuring local Blender and Python paths. External model weights (PromptHMR / SMPL-X / YOLO) must be obtained separately in accordance with their respective upstream licenses.
+- **First-Launch Setup**: The built-in setup wizard validates all 15 PromptHMR / ByteTrack dependencies and guides you through configuring local Blender and Python paths. External model weights (PromptHMR / FlowHMR / SMPL-X / YOLO) must be obtained separately in accordance with their respective upstream licenses.
 - **Character Models**: Neither this repository nor the Release packages bundle any third-party private character `.blend` file. Import any open-source rig (e.g., [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0, [Quaternius](https://quaternius.com) CC0) or custom `.blend` / `.fbx` (CC4 / iClone 8 / Mixamo / Rigify) character inside **Retarget Studio**.
 
 ---
@@ -209,7 +214,7 @@ This project is released under a **[Non-Commercial Software License](LICENSE)**:
 
 - **Permitted Use**: Free to use, modify, and redistribute strictly for **Non-Commercial Use** (personal learning, non-monetized evaluation, and academic or scientific research), provided that the `LICENSE` file and copyright notices remain intact and derivative works retain the same non-commercial restriction.
 - **Commercial Use Prohibited**: Any direct or indirect **Commercial Use** (including commercial sales, commercial film/TV/game/advertising production, client delivery, or hosted SaaS/cloud/API services) is strictly prohibited without prior written authorization from the copyright holder.
-- **Third-Party Components**: External weights and dependencies (PromptHMR, SMPL-X, SMPL, Ultralytics YOLOv8, PyCOLMAP, Blender) are governed by their own respective upstream licenses.
+- **Third-Party Components**: External weights and dependencies (PromptHMR, FlowHMR, SMPL-X, SMPL, Ultralytics YOLOv8, PyCOLMAP, Blender) are governed by their own respective upstream licenses.
 
 ---
 

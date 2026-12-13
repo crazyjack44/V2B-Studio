@@ -13,7 +13,7 @@
 
 **V2B-Studio**
 
-*将电影、电视剧与短视频片段一键转换为可编辑的 Blender 角色白模动画、动作重定向工程与相机运镜资产 —— 支持 P0 动作稳定化（减滑步/防抖动）、画面点选主角、Blender Live Link 无损热同步、CC4/iClone 8 骨架原生映射、本地离线 GPU 推理与 MCP Server*
+*将电影、电视剧与短视频片段一键转换为可编辑的 Blender 角色白模动画、动作重定向工程与相机运镜资产 —— 支持 P0 动作稳定化（减滑步/防抖动）、PromptHMR / FlowHMR 双推理引擎、画面点选主角、Blender Live Link 无损热同步、CC4/iClone 8 骨架原生映射、本地离线 GPU 推理与 MCP Server*
 
 <br />
 
@@ -21,8 +21,8 @@
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v2.3.4-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)
+[![Release](https://img.shields.io/badge/Release-v2.3.9-0052FF?style=flat-square&logo=github)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.9)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0EA5E9?style=flat-square&logo=windows)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.9)
 [![Blender](https://img.shields.io/badge/Blender-4.5%2B%20%7C%205.3-EA7600?style=flat-square&logo=blender)](https://www.blender.org/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](src/v2b)
 [![MCP](https://img.shields.io/badge/MCP-Server%20Ready-7C3AED?style=flat-square)](docs/MCP_SETUP_GUIDE.md)
@@ -32,7 +32,7 @@
 
 <br />
 
-[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [v2.3.4 更新亮点](#-v234-更新亮点) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议) · [赞赏支持](#-赞赏支持)
+[宣传视频](#-宣传视频) · [下载安装](#-下载安装) · [v2.3.9 更新亮点](#-v239-更新亮点) · [模型权重](#-模型权重下载) · [MCP 接入](#-mcp-server-接入) · [核心功能](#-核心功能) · [源码结构](#-源码结构) · [运行环境](#-运行环境要求) · [许可协议](#-许可协议) · [赞赏支持](#-赞赏支持)
 
 </div>
 
@@ -56,21 +56,23 @@
 
 ## 📦 下载安装
 
-本仓库在 **[Releases (v2.3.4)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.4)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用（默认将下载的权重、环境与工程数据存放在程序同级 `data/` 目录）：
+本仓库在 **[Releases (v2.3.9)](https://github.com/crazyjack44/V2B-Studio/releases/tag/v2.3.9)** 直接提供已打包好的 Windows x64 桌面端程序，开箱即用（默认将下载的权重、环境与工程数据存放在程序同级 `data/` 目录）：
 
 | 发布文件 | 类型 | 说明 |
 | --- | --- | --- |
-| [**`V2B-Studio-Setup-2.3.4.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-Setup-2.3.4.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录并自动创建快捷方式 |
-| [**`V2B-Studio-2.3.4-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.4/V2B-Studio-2.3.4-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
+| [**`V2B-Studio-Setup-2.3.9.exe`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.9/V2B-Studio-Setup-2.3.9.exe) | 安装程序（推荐） | 标准 Windows x64 安装向导，支持自定义安装目录、覆盖升级自动保护 `data/` 并自动创建快捷方式 |
+| [**`V2B-Studio-2.3.9-win-x64-portable.zip`**](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.3.9/V2B-Studio-2.3.9-win-x64-portable.zip) | 免安装便携版 | 解压至**纯英文路径**后直接双击 `V2B Studio.exe` 启动 |
 | [**Bilibili 宣传片 (`BV1p2k1zoED4`)**](https://www.bilibili.com/video/BV1p2k1zoED4/) | 在线宣传片 | 前往 B 站在线观看完整演示视频（另提供 [MP4 原片下载](https://github.com/crazyjack44/V2B-Studio/releases/download/v2.2.0/V2B_Studio_Promo.mp4)） |
 
 ---
 
-## 🆕 v2.3.4 更新亮点
+## 🆕 v2.3.9 更新亮点
+
+- **🧩 免安装 `chumpy` 兼容（v2.3.9）**：优化 `SMPL_NEUTRAL.pkl` 旧版本导入问题，无需额外安装老旧 `chumpy` 包即可直接加载 SMPL 官网原版及纯 NumPy 清洗版文件。
+- **🔄 修复 Windows 一键自动更新与 NSIS 安装包 `data/` 保护（v2.3.7）**：修复更新脚本启动时序、NSIS 空格路径 `/D=` 截断与便携版覆盖问题，安装前同盘原子保护 `data/`、更新后校验 `app.asar` 版本。
 
 - **⚡ 修复 `xformers` 冲突与 RTX 50 系 SDPA 回退崩溃（v2.3.4）**：修复 Windows / CUDA 12.8 环境下因残缺或不兼容 `xformers` 导致的 `cannot import name 'memory_efficient_attention' / 'unbind'` 报错以及 Blackwell（RTX 50 系）导入顺序缺陷；SDPA 兼容层补齐 `memory_efficient_attention` 与 `unbind` 并在导入 PromptHMR 前主动校验接管，一键配置改为默认直接使用 PyTorch 原生 CUDA SDPA（老用户一键升级即可免重装修复）。
 - **🚀 新增可选 FlowHMR 双推理引擎（v2.3.4）**：完整保留 PromptHMR 为默认引擎，同时新增独立子进程隔离的 **FlowHMR** 可选高精度推理引擎，支持全局切换及步骤 2 按镜头独立指定引擎并统一汇入多镜头 `master_integrated.blend`。
-
 - **🦶 P0 动作稳定化管线（减滑步 / 降抖动 / 防穿地）（v2.3.3）**：新增 `motion_stabilizer.py`，集成 One-Euro 滤波（根节点位移 + SO(3) SLERP 关节旋转）、静机深度与视线射线稳定、速度/高度双判据脚部触地检测、带缓入缓出的支撑脚锁定及地面防穿透约束；打通跟踪置信度导出与 Blender 侧脚锁 IK 精修，显著改善滑步与高频抖动。
 - **🎞️ 多镜头整合工程默认 Video Editing 预览界面（v2.3.3）**：多镜头导出的 `master_integrated.blend` 保持 `Master_Sequence` 为默认激活场景，自动将默认工作区切为 `Video Editing`（`SEQUENCER_PREVIEW` 实时预览 + `SCENES` 大纲视图 + VSE 片段显式绑定相机），并保留一份 3D `Layout` 工作区方便切入单镜头编辑，彻底解决双击打开看似“空工程”的困惑。
 - **📦 PromptHMR 离线加载修复与缺件诊断（v2.3.3）**：自动为 PromptHMR 源码打离线补丁（避免推理阶段访问 HuggingFace/OpenCLIP），直接从 `checkpoint.ckpt` 提取缺失的 `smplx2smpl_joints.npy`；新增 `MISSING_BODY_MODEL_FILES` 结构化错误提示；多镜头任务在清理临时目录前持久化保存 `failed_shots_logs/` 与 `failed_shots_report.json`。
@@ -125,7 +127,7 @@ python -m pip install mcp
 ## ✨ 核心功能
 
 - **🎞️ 多镜头视频智能切分与画面点选主角**：支持长视频自动镜头检测、时间轴微调与画布点选主角/去路人，按镜头独立重建相机坐标系与目标角色轨迹。
-- **🧍 多人追踪、3D 人体恢复与 P0 动作稳定化**：结合目标检测、ByteTrack 跨帧身份维持、PromptHMR 离线姿态推理与 One-Euro / 脚部触地锁定后处理，支持单人文字提示词、遮挡轨迹拼接与 PyTorch 原生 SDPA 加速回退。
+- **🧍 多人追踪、双引擎 3D 人体恢复与 P0 动作稳定化**：支持默认 PromptHMR 与可选 FlowHMR 双推理引擎（支持全局及按镜头独立切换），结合目标检测、ByteTrack 跨帧身份维持与 One-Euro / 脚部触地锁定后处理，支持单人文字提示词、遮挡轨迹拼接与 PyTorch 原生 SDPA 加速回退。
 - **🎥 背景稀疏特征运镜恢复**：自动排除前景人物掩码，基于 COLMAP 稀疏背景重建与近静态/三脚架自适应路由恢复真实相机位姿与焦距，与人物和参考地面处于同一世界坐标系。
 - **🦴 Retarget Studio 动作重定向**：支持导入 Rigify、Reallusion CC4/iClone 8、Mixamo、UE5-Blender-Rig、Quaternius 等自定义 `.blend` / `.fbx` 角色模型，提供自动骨骼映射、纯 IK / FK→IK 切换、多角度转向预览、朝向偏差诊断与秒级重烘焙。
 - **⚡ Blender Live Link 与可编辑工程导出**：支持一键热同步至正在运行的 Blender，或独立导出 `master_integrated.blend`（多镜头默认直达 Video Editing 剪辑预览，含人物动画 + 恢复相机 + 参考地面 + 原片相机参考图）。
@@ -151,6 +153,9 @@ src/v2b/
     ├── actor_picker.py         # 画面单帧人物检测缓存与点选主角轨迹匹配
     ├── blender_live_link.py    # Blender Live Link 状态探测、热同步与插件一键安装
     ├── motion_stabilizer.py    # P0 动作稳定化（One-Euro 滤波、脚部触地锁定、地面防穿地）
+    ├── pose_engines.py         # PromptHMR / FlowHMR 双引擎注册、路由与健康检查
+    ├── flowhmr_cache.py        # FlowHMR 推理缓存读取与统一坐标转换
+    ├── flowhmr_video.py        # FlowHMR 独立子进程推理封装
     ├── video_validator.py      # 输入视频格式校验与结构化错误诊断
     ├── video_slicer.py         # 多镜头切分与片段裁剪
     ├── weights_downloader.py   # PromptHMR 权重检测、离线源码修补、关节映射提取与镜像下载
@@ -174,7 +179,7 @@ src/v2b/
 - **操作系统**：Windows 10 / 11 (64-bit)
 - **GPU**：推荐 NVIDIA RTX 显卡（8GB+ 显存，支持 CUDA；兼容 RTX 50 系 / CUDA 12.8）
 - **Blender**：建议安装 **Blender 4.5+**（已在 Blender 5.3 验证通过）
-- **首次启动配置**：打开桌面端应用后会自动进入环境配置向导，可一键检测 15 项必需推理依赖或指定本地 Blender / Python 路径。外部深度学习模型权重（PromptHMR / SMPL-X / YOLO）需按照各自上游开源或非商业许可协议自行获取。
+- **首次启动配置**：打开桌面端应用后会自动进入环境配置向导，可一键检测 15 项必需推理依赖或指定本地 Blender / Python 路径。外部深度学习模型权重（PromptHMR / FlowHMR / SMPL-X / YOLO）需按照各自上游开源或非商业许可协议自行获取。
 - **角色模型说明**：本仓库与 Release 安装包不含预设私有角色 `.blend` 文件，启动后可在 **Retarget Studio** 中直接导入开源角色（如 [UE5-Blender-Rig](https://github.com/cjmlima/UE5-Blender-Rig) CC0、[Quaternius](https://quaternius.com) CC0）或任意自定义 `.blend` / `.fbx`（含 CC4 / iClone 8 / Mixamo / Rigify）绑定模型。
 
 ---
@@ -209,7 +214,7 @@ python -m v2b.modules.weights_downloader --dest weights/PromptHMR
 
 - **允许用途**：个人学习、非盈利创作测试、评测及学术/科研研究，允许在保留 `LICENSE` 及原始版权声明的前提下修改和非商业分发。
 - **禁止商用**：未经版权方事先书面授权，**严禁**将本软件（包括源码、安装包、脚本及衍生作品）用于任何直接或间接商业用途（如商业销售、商业影视/游戏/广告项目交付、商业 SaaS/云服务或 API 接入等）。
-- **第三方声明**：PromptHMR、SMPL-X、SMPL、YOLOv8、PyCOLMAP、Blender 等外部模型权重与依赖组件均适用其各自上游许可协议，使用前请自行遵守。
+- **第三方声明**：PromptHMR、FlowHMR、SMPL-X、SMPL、YOLOv8、PyCOLMAP、Blender 等外部模型权重与依赖组件均适用其各自上游许可协议，使用前请自行遵守。
 
 ---
 
